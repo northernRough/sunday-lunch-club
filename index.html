@@ -157,6 +157,9 @@
     .place-option-label { display: block; color: var(--text-muted); font-size: 12px; margin-top: 2px; line-height: 1.35; }
     .place-option-none { color: var(--text-muted); font-size: 13px; text-align: center; border-style: dashed; }
     .place-miles { color: var(--text-dim); font-size: 11px; font-weight: 400; margin-left: 4px; }
+    .place-log { margin-top: 4px; font-size: 12px; color: var(--text-dim); }
+    .place-log summary { cursor: pointer; padding: 4px 0; }
+    .place-log pre { white-space: pre-wrap; word-break: break-word; font-size: 11px; line-height: 1.4; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 10px; margin: 6px 0; color: var(--text-muted); font-family: ui-monospace, Menlo, monospace; }
     .place-status { color: var(--text-dim); font-size: 13px; font-style: italic; }
     .place-chosen { color: var(--success); font-style: normal; }
 
@@ -506,6 +509,18 @@ if (state.currentUser && !MEMBERS.includes(state.currentUser)) {
   localStorage.removeItem("slc-user");
 }
 
+// Shown in Settings and in the search details, to confirm which version is running
+const BUILD = "13 Dec 2026, build 4";
+
+// Redraw after a background data change. An open form is left alone, because a
+// redraw rebuilds it and would discard whatever is typed or being searched; the
+// redraw happens when the form closes instead.
+let _redrawWaiting = false;
+function dataRender() {
+  if (state.modal) { _redrawWaiting = true; return; }
+  render();
+}
+
 // Firebase listeners
 let _pubsLoaded = false, _scoresLoaded = false, _attendanceLoaded = false;
 let _summariesChecked = false;
@@ -523,21 +538,21 @@ db.ref("pubs").on("value", (snap) => {
   state.pubs = snap.val() || {};
   _pubsLoaded = true;
   checkLoaded();
-  render();
+  dataRender();
 });
 
 db.ref("scores").on("value", (snap) => {
   state.scores = snap.val() || {};
   _scoresLoaded = true;
   checkLoaded();
-  render();
+  dataRender();
 });
 
 db.ref("attendance").on("value", (snap) => {
   state.attendance = snap.val() || {};
   _attendanceLoaded = true;
   checkLoaded();
-  render();
+  dataRender();
 }, () => {
   // Permission denied — continue without attendance data
   _attendanceLoaded = true;
@@ -620,20 +635,20 @@ let summaries = {};
 let summaryStyle = "";
 db.ref("summaries").on("value", (snap) => {
   summaries = snap.val() || {};
-  render();
+  dataRender();
 }, () => { /* permission denied — summaries not enabled in rules */ });
 // "Have your say": a line each award holder can add to brag or defend themselves.
 // Stored at says/{awardKey}/{member}, so it only shows while they hold that award.
 let says = {}, saysBlocked = false;
 db.ref("says").on("value", (snap) => {
   says = snap.val() || {};
-  if (state.view === "members") render();
+  if (state.view === "members") dataRender();
 }, () => { saysBlocked = true; });
 function sayOf(awardKey, member) { return (says[awardKey] && says[awardKey][member]) || ""; }
 let anticipation = {};
 db.ref("anticipation").on("value", (snap) => {
   anticipation = snap.val() || {};
-  render();
+  dataRender();
 }, () => { /* permission denied */ });
 db.ref("summaryStyle").on("value", (snap) => {
   summaryStyle = snap.val() || "";
@@ -1147,7 +1162,7 @@ function watchPhotos(pubId) {
   photosRef = db.ref("photos/" + pubId);
   photosRef.on("value", (snap) => {
     photos = snap.val() || {};
-    if (state.view === "pub-detail" && state.selectedPubId === pubId) render();
+    if (state.view === "pub-detail" && state.selectedPubId === pubId) dataRender();
   }, () => { photosBlocked = true; if (state.view === "pub-detail") render(); });
 }
 
@@ -1249,6 +1264,7 @@ function openModal(type, data) {
 }
 
 function closeModal() {
+  _redrawWaiting = false;
   state.modal = null;
   state.editPubData = null;
   state.confirmDelete = false;
@@ -2165,6 +2181,7 @@ function renderSettings() {
     </div>`;
   }
 
+  html += `<div style="text-align:center;color:var(--text-dim);font-size:12px;margin-top:8px">${BUILD}</div>`;
   html += '</div>';
   return html;
 }
@@ -2264,15 +2281,47 @@ function tidyPlaces(list) {
     .slice(0, 8);
 }
 
+// Runs each search service in turn and keeps a log of what happened, so a failed
+// search can be diagnosed from the phone. The log is shown under the results.
+let _lastLookupLog = "";
 async function lookupPlaces(query) {
-  const errors = [];
-  for (const [label, fn] of [["Photon", searchPhoton], ["Nominatim", searchNominatim]]) {
+  const log = [`Search: "${query}"`, `App: ${BUILD}`, `When: ${new Date().toLocaleString("en-GB")}`, `Online: ${navigator.onLine}`];
+  const attempts = [
+    ["Photon", () => searchPhoton(query)],
+    ["Nominatim", () => searchNominatim(query)],
+    ["Nominatim + pub", () => searchNominatim(query + " pub")],
+  ];
+  let failures = 0;
+  for (const [label, run] of attempts) {
+    const t0 = performance.now();
     try {
-      const found = tidyPlaces(await fn(query));
-      if (found.length > 0) return { results: found, errors };
-    } catch (e) { errors.push(label + ": " + (e && e.message ? e.message : "failed")); }
+      const raw = await run();
+      const found = tidyPlaces(raw);
+      log.push(`${label}: OK in ${Math.round(performance.now() - t0)}ms, ${raw.length} raw, ${found.length} kept`);
+      found.slice(0, 8).forEach((r) => log.push(`   ${r.venue ? "venue" : "other"} · ${Math.round(r.miles)}mi · ${r.name} · ${r.label}`));
+      if (found.length > 0) { finishLog(log); return { results: found, failed: false }; }
+    } catch (e) {
+      failures++;
+      log.push(`${label}: FAILED in ${Math.round(performance.now() - t0)}ms: ${e && e.name ? e.name + ": " : ""}${e && e.message ? e.message : e}`);
+    }
   }
-  return { results: [], errors };
+  finishLog(log);
+  return { results: [], failed: failures === attempts.length };
+}
+function finishLog(log) {
+  _lastLookupLog = log.join("\n");
+  console.log("[SLC lookup]\n" + _lastLookupLog);
+}
+function lookupDetailsHtml() {
+  return `<details class="place-log"><summary>Search details</summary>
+    <pre>${esc(_lastLookupLog)}</pre>
+    <button type="button" class="link-btn" data-copy-log="1">Copy details</button></details>`;
+}
+function bindLookupDetails(box) {
+  const btn = box.querySelector("[data-copy-log]");
+  if (btn) btn.onclick = () => {
+    if (navigator.clipboard) navigator.clipboard.writeText(_lastLookupLog).then(() => toast("Copied"));
+  };
 }
 
 // List matching addresses under the address field. Works on the live DOM rather
@@ -2289,12 +2338,14 @@ async function findPlaces(prefix) {
   }
   const seq = ++_placeLookupSeq;
   box.innerHTML = `<div class="place-status">Searching around Farnham…</div>`;
-  const { results, errors } = await lookupPlaces(query);
-  if (seq !== _placeLookupSeq || !document.body.contains(box)) return; // superseded, or the form has closed
+  const { results, failed } = await lookupPlaces(query);
+  if (seq !== _placeLookupSeq) return; // a newer search has started
+  if (!document.body.contains(box)) { console.log("[SLC lookup] form was redrawn before the results arrived"); return; }
   if (results.length === 0) {
-    box.innerHTML = errors.length === 2
-      ? `<div class="place-status">Couldn't reach the address search. Type the address in yourself.<br><span style="font-size:11px">${esc(errors.join(" · "))}</span></div>`
-      : `<div class="place-status">Nothing found for that name. Try adding the village, or type the address in yourself.</div>`;
+    box.innerHTML = (failed
+      ? `<div class="place-status">Couldn't reach the address search. Type the address in yourself.</div>`
+      : `<div class="place-status">Nothing found for that name. Try adding the village, or type the address in yourself.</div>`) + lookupDetailsHtml();
+    bindLookupDetails(box);
     return;
   }
   box.innerHTML = results.map((r, i) => `
@@ -2302,12 +2353,14 @@ async function findPlaces(prefix) {
       <span class="place-option-name">${esc(r.name)}${r.miles < 60 ? ` <span class="place-miles">${Math.max(1, Math.round(r.miles))} mi</span>` : ""}</span>
       <span class="place-option-label">${esc(r.label)}</span>
     </button>`).join("") +
-    `<button type="button" class="place-option place-option-none" data-place-none="1">None of these, I'll type it</button>`;
+    `<button type="button" class="place-option place-option-none" data-place-none="1">None of these, I'll type it</button>` + lookupDetailsHtml();
+  bindLookupDetails(box);
   box.querySelectorAll("[data-place-index]").forEach((btn) => {
     btn.onclick = () => choosePlace(prefix, results[Number(btn.dataset.placeIndex)]);
   });
   box.querySelector("[data-place-none]").onclick = () => {
-    box.innerHTML = "";
+    box.innerHTML = lookupDetailsHtml();
+    bindLookupDetails(box);
     document.getElementById(prefix + "-lat").value = "";
     document.getElementById(prefix + "-lon").value = "";
     document.getElementById(prefix + "-area").focus();
