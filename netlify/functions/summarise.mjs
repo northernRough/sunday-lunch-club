@@ -17,7 +17,12 @@ ${comments.map(c => `${c.name}: "${c.comment}"`).join("\n")}
 Reference the score. If the chooser picked a belter, give them credit. If it was rough, have a gentle dig. If people didn't turn up, note what they missed (or didn't miss). Just the summary text, nothing else.`;
 }
 
-async function callHaiku(prompt) {
+// Summaries are written a handful of times a week, so the cost of the top-tier
+// model is negligible. Try the best model first; if this API key cannot use it,
+// drop to the next one down rather than leaving the card blank.
+const MODELS = ["claude-fable-5-2", "claude-opus-5-5"];
+
+async function callOnce(model, prompt) {
   const res = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: {
@@ -26,14 +31,34 @@ async function callHaiku(prompt) {
       "anthropic-version": "2023-06-01",
     },
     body: JSON.stringify({
-      model: "claude-haiku-4-5-20251001",
-      max_tokens: 120,
+      model,
+      max_tokens: 300,
       messages: [{ role: "user", content: prompt }],
     }),
   });
-  if (!res.ok) throw new Error(await res.text());
+  if (!res.ok) {
+    const err = new Error(await res.text());
+    err.status = res.status;
+    throw err;
+  }
   const data = await res.json();
-  return data.content[0].text;
+  const text = (data.content || []).filter((b) => b.type === "text").map((b) => b.text).join("").trim();
+  if (!text) throw new Error("Empty response from " + model);
+  return text;
+}
+
+async function callModel(prompt) {
+  let lastError;
+  for (const model of MODELS) {
+    try {
+      return await callOnce(model, prompt);
+    } catch (e) {
+      lastError = e;
+      // A bad key or a rate limit will fail the same way on every model
+      if (e.status === 401 || e.status === 429) break;
+    }
+  }
+  throw lastError;
 }
 
 export default async (req) => {
@@ -59,7 +84,7 @@ ${attending.length === totalMembers ? "Everyone's in — full house!" : attendin
 Build excitement if lots are coming. Rib anyone who's not coming for what they'll miss. If the chooser has a great track record, hype it. If their record is dodgy, manage expectations with humour. If the pub is TBD, riff on the mystery. Just the hype line, nothing else.`;
 
     try {
-      const summary = await callHaiku(prompt);
+      const summary = await callModel(prompt);
       return Response.json({ summary });
     } catch (e) {
       return Response.json({ error: e.message }, { status: 500 });
@@ -73,7 +98,7 @@ Build excitement if lots are coming. Rib anyone who's not coming for what they'l
       return Response.json({ summary: "" });
     }
     try {
-      const summary = await callHaiku(buildPrompt(pubName, comments, score, chosenBy, attendance, chooserStats, style));
+      const summary = await callModel(buildPrompt(pubName, comments, score, chosenBy, attendance, chooserStats, style));
       return Response.json({ summary });
     } catch (e) {
       return Response.json({ error: e.message }, { status: 500 });
@@ -83,13 +108,14 @@ Build excitement if lots are coming. Rib anyone who's not coming for what they'l
   // Batch regenerate all summaries
   if (body.pubs) {
     const style = body.style;
+    // Run them side by side: one at a time would outlast the function's time limit
     const results = {};
-    for (const pub of body.pubs) {
-      if (!pub.comments || pub.comments.length === 0) continue;
+    await Promise.all(body.pubs.map(async (pub) => {
+      if (!pub.comments || pub.comments.length === 0) return;
       try {
-        results[pub.id] = await callHaiku(buildPrompt(pub.name, pub.comments, pub.score, pub.chosenBy, pub.attendance, pub.chooserStats, style));
+        results[pub.id] = await callModel(buildPrompt(pub.name, pub.comments, pub.score, pub.chosenBy, pub.attendance, pub.chooserStats, style));
       } catch (e) { /* skip failed ones */ }
-    }
+    }));
     return Response.json({ summaries: results });
   }
 

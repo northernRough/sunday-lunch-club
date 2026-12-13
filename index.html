@@ -136,6 +136,35 @@
       margin-left: 8px; display: inline-block; vertical-align: middle;
     }
     .upcoming-note { color: var(--text-dim); font-size: 13px; margin-top: 10px; font-style: italic; }
+
+    /* Address picker in the pub forms */
+    .place-find-btn {
+      background: none; border: none; color: var(--accent); font-size: 13px;
+      font-weight: 600; padding: 0 0 6px;
+    }
+    .place-results { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+    .place-option {
+      display: block; width: 100%; text-align: left; background: var(--surface);
+      border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px;
+    }
+    .place-option:hover { border-color: var(--accent-dim); background: var(--accent-glow); }
+    .place-option-name { display: block; color: var(--text); font-size: 14px; font-weight: 600; }
+    .place-option-label { display: block; color: var(--text-muted); font-size: 12px; margin-top: 2px; line-height: 1.35; }
+    .place-option-none { color: var(--text-muted); font-size: 13px; text-align: center; border-style: dashed; }
+    .place-status { color: var(--text-dim); font-size: 13px; font-style: italic; }
+    .place-chosen { color: var(--success); font-style: normal; }
+
+    /* Candidates — pubs put forward with no date agreed yet */
+    .candidate-card {
+      background: var(--surface); border: 1px dashed var(--border);
+      border-radius: 14px; padding: 16px 20px; margin-bottom: 10px;
+    }
+    .candidate-badge {
+      background: none; border: 1px solid var(--text-dim); color: var(--text-muted);
+      font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 4px;
+      text-transform: uppercase; letter-spacing: 0.5px;
+      margin-left: 8px; display: inline-block; vertical-align: middle;
+    }
     .vote-now-btn {
       background: var(--accent); border: none; border-radius: 8px;
       padding: 8px 16px; color: var(--bg); font-size: 14px; font-weight: 700;
@@ -583,17 +612,23 @@ function hasScores(pub) {
 // Voting opens 30 minutes after the booking start time
 function isScoringOpen(pub) {
   const start = pubStart(pub);
-  // No date set: it's a TBD plan, not somewhere we've been — so not votable.
+  // No date set: it's a candidate, not somewhere we've been — so not votable.
   // (A legacy pub with scores but no date stays scoreable so it still ranks.)
   if (!start) return hasScores(pub);
   return Date.now() >= start.getTime() + 30 * 60 * 1000;
 }
 
+// A candidate is a pub someone has put forward with no date agreed yet.
+// Give it a date and it becomes a booking, and moves to "Coming Up".
+function isCandidate(pub) {
+  return !pubStart(pub) && !hasScores(pub);
+}
+
 // Shown in "Coming Up" until 2 hours after the start time (eases voting while eating)
 function isUpcoming(pub) {
   const start = pubStart(pub);
-  // No date set: show TBD plans in Coming Up; a scored dateless pub belongs in rankings.
-  if (!start) return !hasScores(pub);
+  // No date set: it's a candidate, which has its own section.
+  if (!start) return false;
   return Date.now() < start.getTime() + 2 * 60 * 60 * 1000;
 }
 
@@ -680,6 +715,8 @@ function savePub(pubData) {
   db.ref("pubs/" + id).set({
     name: pubData.name || "TBD",
     area: pubData.area || "",
+    lat: pubData.lat || "",
+    lon: pubData.lon || "",
     date: pubData.date || "",
     time: pubData.time || "",
     chosenBy: pubData.chosenBy || "",
@@ -858,6 +895,7 @@ function renderNav() {
 function renderLeaderboard() {
   const pubs = pubList();
   const futurePubs = pubs.filter(isUpcoming).sort((a, b) => (pubStart(a)?.getTime() ?? 0) - (pubStart(b)?.getTime() ?? 0));
+  const candidatePubs = pubs.filter(isCandidate).sort((a, b) => (a.name || "").localeCompare(b.name || ""));
   const pastPubs = pubs.filter(isScoringOpen).sort((a, b) => (getPubAverage(b.id) ?? -1) - (getPubAverage(a.id) ?? -1));
 
   if (pubs.length === 0) {
@@ -917,7 +955,32 @@ function renderLeaderboard() {
             ${isVotingLive(pub)
               ? `<button class="vote-now-btn" data-action="view-pub" data-pub-id="${pub.id}">🗳️ ${state.scores[pub.id + ":" + state.currentUser] ? "Update your score" : "Vote now — how's lunch?"}</button>`
               : `<span class="upcoming-note" style="margin:0">${esc(scoringOpensText(pub))}</span>`}
-            ${pub.name && pub.name !== "TBD" ? `<a href="https://maps.apple.com/?q=${encodeURIComponent((pub.name || "") + " " + (pub.area || ""))}" target="_blank" rel="noopener" class="edit-btn" style="text-decoration:none;font-size:13px">📍 Directions</a>` : ''}
+            ${pub.name && pub.name !== "TBD" ? `<a href="${directionsUrl(pub)}" target="_blank" rel="noopener" class="edit-btn" style="text-decoration:none;font-size:13px">📍 Directions</a>` : ''}
+          </div>
+        </div>`;
+    });
+    html += '<div style="margin-bottom:28px"></div>';
+  }
+
+  if (candidatePubs.length > 0) {
+    html += `<h2 class="serif" style="font-size:20px;font-weight:700;margin:0 0 6px">📋 Candidates</h2>
+      <p style="color:var(--text-dim);font-size:13px;margin:0 0 14px">Pubs on the list. Add a date and it moves to Coming Up.</p>`;
+    candidatePubs.forEach((pub) => {
+      html += `
+        <div class="candidate-card">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px">
+            <div>
+              <span class="serif" style="font-size:18px;font-weight:700">${esc(pub.name || "TBD")}</span>
+              <span class="candidate-badge">Candidate</span>
+              <div class="pub-meta">
+                ${pub.area ? esc(pub.area) : "No address yet"}${pub.chosenBy ? " · Put forward by " + esc(pub.chosenBy) : ""}
+              </div>
+            </div>
+            <button class="edit-btn" data-action="edit-pub" data-pub-id="${pub.id}">Edit</button>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-top:12px;flex-wrap:wrap;gap:10px">
+            <button class="btn-secondary" data-action="edit-pub" data-pub-id="${pub.id}" style="padding:6px 14px;font-size:13px;border-color:var(--accent-dim);color:var(--accent)">📅 Set a date</button>
+            ${pub.name && pub.name !== "TBD" ? `<a href="${directionsUrl(pub)}" target="_blank" rel="noopener" class="edit-btn" style="text-decoration:none;font-size:13px">📍 Directions</a>` : ''}
           </div>
         </div>`;
     });
@@ -985,7 +1048,7 @@ function renderPubDetail() {
       ${pub.area ? esc(pub.area) : ""}${pub.area && pub.date ? " · " : ""}${pub.date ? formatDate(pub.date, true) : ""}${pub.chosenBy ? " · Chosen by " + esc(pub.chosenBy) : ""}
     </div>
     ${!future ? `<div style="display:flex;gap:12px;margin-top:10px;align-items:center">
-      ${pub.name && pub.name !== "TBD" ? `<a href="https://maps.apple.com/?q=${encodeURIComponent((pub.name || "") + " " + (pub.area || ""))}" target="_blank" rel="noopener" style="color:var(--text-dim);font-size:12px;text-decoration:none">📍 Directions</a>` : ""}
+      ${pub.name && pub.name !== "TBD" ? `<a href="${directionsUrl(pub)}" target="_blank" rel="noopener" style="color:var(--text-dim);font-size:12px;text-decoration:none">📍 Directions</a>` : ""}
       ${isAdmin && state.currentUser === "Nick" ? `<button class="edit-btn" data-action="edit-pub" data-pub-id="${pub.id}" style="font-size:11px;padding:3px 10px">✏️ Edit</button>` : ""}
     </div>` : ""}`;
 
@@ -1235,14 +1298,100 @@ function renderSettings() {
   return html;
 }
 
+// Name + address fields shared by the add and edit forms.
+// The address picker writes into the area field; typing in it directly still works.
+function renderPubLocationFields(prefix, pub) {
+  pub = pub || {};
+  return `
+    <div class="form-group"><label class="form-label">Pub Name</label>
+      <input class="form-input" id="${prefix}-name" data-place-prefix="${prefix}" value="${esc(pub.name && pub.name !== "TBD" ? pub.name : "")}" placeholder="e.g. The Crown & Anchor" autocomplete="off">
+    </div>
+    <div class="form-group">
+      <div style="display:flex;justify-content:space-between;align-items:baseline">
+        <label class="form-label">Address / Area</label>
+        <button type="button" class="place-find-btn" data-action="find-place" data-prefix="${prefix}">🔍 Find address</button>
+      </div>
+      <input class="form-input" id="${prefix}-area" value="${esc(pub.area || "")}" placeholder="Pick from the list, or type it yourself">
+      <input type="hidden" id="${prefix}-lat" value="${esc(pub.lat || "")}">
+      <input type="hidden" id="${prefix}-lon" value="${esc(pub.lon || "")}">
+      <div id="${prefix}-place-results" class="place-results"></div>
+    </div>`;
+}
+
+// Look up addresses for whatever is in the name field and list them under the area field.
+// Works on the live DOM rather than through render(), so nothing typed elsewhere is lost.
+let _placeLookupSeq = 0;
+async function findPlaces(prefix) {
+  const nameEl = document.getElementById(prefix + "-name");
+  const box = document.getElementById(prefix + "-place-results");
+  if (!nameEl || !box) return;
+  const query = nameEl.value.trim();
+  if (query.length < 3) {
+    box.innerHTML = `<div class="place-status">Type the pub name first.</div>`;
+    return;
+  }
+  const seq = ++_placeLookupSeq;
+  box.innerHTML = `<div class="place-status">Searching around Farnham…</div>`;
+  try {
+    const res = await fetch("/api/places", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ query }),
+    });
+    const data = await res.json();
+    if (seq !== _placeLookupSeq) return; // a newer search has started
+    if (!res.ok) throw new Error(data.error || "Lookup failed");
+    const results = data.results || [];
+    if (results.length === 0) {
+      box.innerHTML = `<div class="place-status">Nothing found. Type the address in yourself.</div>`;
+      return;
+    }
+    box.innerHTML = results.map((r, i) => `
+      <button type="button" class="place-option" data-place-index="${i}">
+        <span class="place-option-name">${esc(r.name)}</span>
+        <span class="place-option-label">${esc(r.label)}</span>
+      </button>`).join("") +
+      `<button type="button" class="place-option place-option-none" data-place-none="1">None of these — I'll type it</button>`;
+    box.querySelectorAll("[data-place-index]").forEach((btn) => {
+      btn.onclick = () => choosePlace(prefix, results[Number(btn.dataset.placeIndex)]);
+    });
+    box.querySelector("[data-place-none]").onclick = () => {
+      box.innerHTML = "";
+      document.getElementById(prefix + "-lat").value = "";
+      document.getElementById(prefix + "-lon").value = "";
+      document.getElementById(prefix + "-area").focus();
+    };
+  } catch (e) {
+    if (seq !== _placeLookupSeq) return;
+    box.innerHTML = `<div class="place-status">Couldn't search just now. Type the address in yourself.</div>`;
+  }
+}
+
+function choosePlace(prefix, place) {
+  document.getElementById(prefix + "-area").value = place.area || place.label;
+  document.getElementById(prefix + "-lat").value = place.lat || "";
+  document.getElementById(prefix + "-lon").value = place.lon || "";
+  const box = document.getElementById(prefix + "-place-results");
+  box.innerHTML = `<div class="place-status place-chosen">✓ ${esc(place.label)}</div>`;
+}
+
+// Directions link: exact pin when we have one, otherwise a name search
+function directionsUrl(pub) {
+  if (pub.lat && pub.lon) {
+    return `https://maps.apple.com/?ll=${encodeURIComponent(pub.lat + "," + pub.lon)}&q=${encodeURIComponent(pub.name || "Pub")}`;
+  }
+  return `https://maps.apple.com/?q=${encodeURIComponent((pub.name || "") + " " + (pub.area || ""))}`;
+}
+
 function renderModal() {
   if (state.modal === "add-pub") {
     return `<div class="modal-overlay" data-action="close-modal">
       <div class="modal" onclick="event.stopPropagation()">
-        <h2 class="serif">Add Pub Visit</h2>
-        <div class="form-group"><label class="form-label">Pub Name</label><input class="form-input" id="pub-name" placeholder="e.g. The Crown & Anchor"></div>
-        <div class="form-group"><label class="form-label">Area / Location</label><input class="form-input" id="pub-area" placeholder="e.g. Chiswick, West London"></div>
-        <div class="form-group"><label class="form-label">Date of Visit</label><input type="date" class="form-input" id="pub-date" value="${today()}"></div>
+        <h2 class="serif">Add a Pub</h2>
+        ${renderPubLocationFields("pub")}
+        <div class="form-group"><label class="form-label">Date</label><input type="date" class="form-input" id="pub-date">
+          <div style="font-size:12px;color:var(--text-dim);margin-top:4px">Leave blank to add it as a candidate.</div>
+        </div>
         <div class="form-group"><label class="form-label">Time (for bookings)</label><input type="time" class="form-input" id="pub-time"></div>
         <div class="form-group"><label class="form-label">Chosen by</label><select class="form-input" id="pub-chosen">
           <option value="">—</option>
@@ -1261,9 +1410,10 @@ function renderModal() {
     return `<div class="modal-overlay" data-action="close-modal">
       <div class="modal" onclick="event.stopPropagation()">
         <h2 class="serif">Edit Pub Details</h2>
-        <div class="form-group"><label class="form-label">Pub Name</label><input class="form-input" id="edit-name" value="${esc(pub.name || "")}" placeholder="TBD - fill in when decided"></div>
-        <div class="form-group"><label class="form-label">Area / Location</label><input class="form-input" id="edit-area" value="${esc(pub.area || "")}" placeholder="TBD"></div>
-        <div class="form-group"><label class="form-label">Date of Visit</label><input type="date" class="form-input" id="edit-date" value="${pub.date || ""}"></div>
+        ${renderPubLocationFields("edit", pub)}
+        <div class="form-group"><label class="form-label">Date</label><input type="date" class="form-input" id="edit-date" value="${pub.date || ""}">
+          <div style="font-size:12px;color:var(--text-dim);margin-top:4px">No date keeps it as a candidate. Add one to move it to Coming Up.</div>
+        </div>
         <div class="form-group"><label class="form-label">Time (for bookings)</label><input type="time" class="form-input" id="edit-time" value="${pub.time || ""}"></div>
         <div class="form-group"><label class="form-label">Chosen by</label><select class="form-input" id="edit-chosen">
           <option value="">—</option>
@@ -1324,6 +1474,20 @@ function bindEvents() {
 
   document.querySelectorAll("[data-nav]").forEach((btn) => {
     btn.onclick = () => setView(btn.dataset.nav);
+  });
+
+  // Once a pub name has been entered, offer matching addresses straight away.
+  // "change" fires when the field loses focus after an edit, so this is one
+  // lookup per name rather than one per keystroke.
+  document.querySelectorAll("[data-place-prefix]").forEach((input) => {
+    input.onchange = () => {
+      const prefix = input.dataset.placePrefix;
+      // A new name invalidates any pin picked for the old one
+      document.getElementById(prefix + "-lat").value = "";
+      document.getElementById(prefix + "-lon").value = "";
+      findPlaces(prefix);
+    };
+    input.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); input.blur(); } };
   });
 
   document.querySelectorAll("[data-action]").forEach((btn) => {
@@ -1428,10 +1592,14 @@ function bindEvents() {
         }
       }
 
+      if (action === "find-place") { findPlaces(btn.dataset.prefix); return; }
+
       if (action === "save-new-pub") {
         savePub({
           name: document.getElementById("pub-name").value.trim(),
           area: document.getElementById("pub-area").value.trim(),
+          lat: document.getElementById("pub-lat").value,
+          lon: document.getElementById("pub-lon").value,
           date: document.getElementById("pub-date").value,
           time: document.getElementById("pub-time").value,
           chosenBy: document.getElementById("pub-chosen").value,
@@ -1443,6 +1611,8 @@ function bindEvents() {
           id: state.editPubData.id,
           name: document.getElementById("edit-name").value.trim(),
           area: document.getElementById("edit-area").value.trim(),
+          lat: document.getElementById("edit-lat").value,
+          lon: document.getElementById("edit-lon").value,
           date: document.getElementById("edit-date").value,
           time: document.getElementById("edit-time").value,
           chosenBy: document.getElementById("edit-chosen").value,
