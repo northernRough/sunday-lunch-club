@@ -22,7 +22,7 @@ Reference the score. If the chooser picked a belter, give them credit. If it was
 // drop to the next one down rather than leaving the card blank.
 const MODELS = ["claude-fable-5-2", "claude-opus-5-5"];
 
-async function callOnce(model, prompt) {
+async function callOnce(model, prompt, maxTokens) {
   const res = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: {
@@ -32,7 +32,7 @@ async function callOnce(model, prompt) {
     },
     body: JSON.stringify({
       model,
-      max_tokens: 300,
+      max_tokens: maxTokens || 300,
       messages: [{ role: "user", content: prompt }],
     }),
   });
@@ -47,11 +47,11 @@ async function callOnce(model, prompt) {
   return text;
 }
 
-async function callModel(prompt) {
+async function callModel(prompt, maxTokens) {
   let lastError;
   for (const model of MODELS) {
     try {
-      return await callOnce(model, prompt);
+      return await callOnce(model, prompt, maxTokens);
     } catch (e) {
       lastError = e;
       // A bad key or a rate limit will fail the same way on every model
@@ -86,6 +86,30 @@ Build excitement if lots are coming. Rib anyone who's not coming for what they'l
     try {
       const summary = await callModel(prompt);
       return Response.json({ summary });
+    } catch (e) {
+      return Response.json({ error: e.message }, { status: 500 });
+    }
+  }
+
+  // Year-in-review round-up
+  if (body.type === "yearly") {
+    const { year, finished, visits, best, worst, awards, style } = body;
+    if (!visits || visits.length === 0) return Response.json({ summary: "" });
+    const tone = style || DEFAULT_STYLE;
+    const prompt = `You're the house comedian for the Sunday Lunch Club: six mates who rate pubs for their Sunday roasts. Your style: ${tone}.
+
+Write the club's round-up of ${year}${finished ? "" : " so far"}, as if reading it out at the table. 90 to 130 words, two short paragraphs, British spelling.
+
+The lunches, best first:
+${visits.map((v) => `- ${v.name} (${v.date}): ${v.score}/5${v.chosenBy ? `, chosen by ${v.chosenBy}` : ""}${v.quip ? `. Verdict at the time: "${v.quip}"` : ""}`).join("\n")}
+
+${best ? `Pub of the Year: ${best}` : ""}
+${worst ? `Wooden spoon: ${worst}` : ""}
+${awards && awards.length ? `Member awards:\n${awards.map((a) => "- " + a).join("\n")}` : ""}
+
+Crown the Pub of the Year, give the wooden spoon a gentle dig, and name the members who earned an award. Use only the facts above. Just the round-up text, nothing else.`;
+    try {
+      return Response.json({ summary: await callModel(prompt, 500) });
     } catch (e) {
       return Response.json({ error: e.message }, { status: 500 });
     }

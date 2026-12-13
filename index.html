@@ -9,6 +9,11 @@
   <link rel="apple-touch-icon" href="slc-icon.png">
   <link rel="icon" type="image/png" href="slc-icon.png">
   <title>Sunday Lunch Club</title>
+  <meta property="og:title" content="Sunday Lunch Club">
+  <meta property="og:description" content="Rate the roasts. Rank the pubs. Settle the debates.">
+  <meta property="og:image" content="https://sunday-lunch-club.netlify.app/slc-icon.png">
+  <meta property="og:url" content="https://sunday-lunch-club.netlify.app/">
+  <meta property="og:type" content="website">
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700;800&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
   <style>
     :root {
@@ -151,6 +156,7 @@
     .place-option-name { display: block; color: var(--text); font-size: 14px; font-weight: 600; }
     .place-option-label { display: block; color: var(--text-muted); font-size: 12px; margin-top: 2px; line-height: 1.35; }
     .place-option-none { color: var(--text-muted); font-size: 13px; text-align: center; border-style: dashed; }
+    .place-miles { color: var(--text-dim); font-size: 11px; font-weight: 400; margin-left: 4px; }
     .place-status { color: var(--text-dim); font-size: 13px; font-style: italic; }
     .place-chosen { color: var(--success); font-style: normal; }
 
@@ -306,6 +312,119 @@
       100% { transform: translateY(-50%) rotate(0deg) scale(1); }
     }
 
+
+    /* ---- Layout tidy ---- */
+    .header { padding: 12px 16px; gap: 10px; }
+    .header-title { font-size: 18px; white-space: nowrap; }
+    .header-right { gap: 8px; flex-shrink: 0; }
+    .header-switch { font-size: 13px; padding: 6px 10px; white-space: nowrap; }
+    .header-switch b { color: var(--accent); font-weight: 600; }
+    .header-cog { background: none; border: none; font-size: 20px; padding: 0 2px; }
+    .admin-badge { background: var(--danger); color: #fff; font-size: 10px; font-weight: 700; padding: 3px 6px; border-radius: 4px; cursor: pointer; }
+    .nav { flex-wrap: nowrap; padding: 10px 12px; }
+    .nav-tab { flex: 1; padding: 9px 6px; white-space: nowrap; }
+    .section-h { font-size: 20px; font-weight: 700; margin: 0 0 14px; }
+    .section-sub { color: var(--text-dim); font-size: 13px; margin: 0 0 14px; line-height: 1.45; }
+    .card-h { font-size: 18px; font-weight: 700; margin: 0; }
+    .link-btn { background: none; border: none; color: var(--text-dim); font-size: 13px; padding: 4px 0; text-decoration: underline; }
+    .fab {
+      position: fixed; right: 18px; bottom: calc(22px + env(safe-area-inset-bottom)); z-index: 50;
+      background: var(--accent); color: var(--bg); border: none; border-radius: 28px;
+      padding: 14px 20px; font-size: 15px; font-weight: 700; box-shadow: 0 6px 20px rgba(0,0,0,0.5);
+    }
+    /* Forms taller than the screen scroll inside the overlay */
+    .modal-overlay { align-items: flex-start; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+    .modal { margin: auto; }
+
+    /* ---- Ranked cards ---- */
+    .pub-facts { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 10px; font-size: 13px; color: var(--text-muted); }
+    .pub-facts b { font-weight: 600; }
+    .pub-quip { margin-top: 10px; font-size: 13px; color: var(--text-muted); font-style: italic; line-height: 1.4; }
+    .pub-card.sealed { border-style: dashed; }
+    .champ-strip { display: flex; gap: 8px; overflow-x: auto; margin: 0 -16px 16px; padding: 0 16px 4px; scrollbar-width: none; }
+    .champ-strip::-webkit-scrollbar { display: none; }
+    .champ-chip {
+      flex: 0 0 auto; text-align: left; background: var(--surface); border: 1px solid var(--border);
+      border-radius: 10px; padding: 8px 12px; display: flex; flex-direction: column; gap: 2px; max-width: 170px;
+    }
+    .champ-cat { font-size: 11px; color: var(--text-dim); white-space: nowrap; }
+    .champ-pub { font-size: 13px; color: var(--text); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .champ-score { font-size: 13px; color: var(--success); font-weight: 700; }
+    .fancy-btn {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 20px;
+      padding: 6px 14px; color: var(--text-muted); font-size: 15px; flex-shrink: 0; min-width: 54px;
+    }
+    .suggest-btn { background: var(--accent); color: var(--bg); border-color: var(--accent); font-weight: 600; }
+    .flash { animation: flash 1.4s ease 2; }
+    @keyframes flash { 0%,100% { box-shadow: 0 0 0 0 rgba(212,162,78,0); } 50% { box-shadow: 0 0 0 4px rgba(212,162,78,0.7); } }
+    .fancy-btn.on { background: var(--accent-glow); border-color: var(--accent); color: var(--accent); font-weight: 700; }
+
+    /* ---- Pub page ---- */
+    .bar-row { display: flex; align-items: center; gap: 10px; }
+    .bar-label { font-size: 13px; color: var(--text-muted); width: 46%; flex-shrink: 0; }
+    .chat-line { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); font-size: 13px; color: var(--text-muted); }
+    .chat-line span { color: var(--text-dim); }
+    .star-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .star-row .star-btn { padding: 2px 1px; }
+    .sealed-box {
+      display: flex; gap: 14px; align-items: center; margin-top: 16px; padding: 14px;
+      background: var(--surface); border: 1px dashed var(--border); border-radius: 12px;
+    }
+    .photo-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .photo-tile { position: relative; padding: 0; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; aspect-ratio: 1; background: var(--surface); }
+    .photo-tile img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .photo-tile span { position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 6px 4px; font-size: 11px; color: #fff; text-align: left; background: linear-gradient(transparent, rgba(0,0,0,0.75)); }
+    .lightbox img { max-width: 100%; max-height: 86vh; border-radius: 10px; margin: auto; display: block; }
+
+    /* ---- Members ---- */
+    .award-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 20px; }
+    .award-card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 14px; text-align: left; }
+    .award-emoji { font-size: 26px; line-height: 1; }
+    .award-title { font-size: 11px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.6px; margin-top: 8px; }
+    .award-name { font-size: 18px; font-weight: 700; color: var(--accent); margin-top: 2px; }
+    .award-detail { font-size: 12px; color: var(--text-muted); margin-top: 3px; line-height: 1.35; }
+    .league-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+    .league-row:last-of-type { border-bottom: none; }
+    .league-pos { width: 18px; color: var(--text-dim); font-size: 13px; }
+    .league-name { color: var(--text); font-size: 15px; min-width: 64px; }
+    .league-note { color: var(--text-dim); font-size: 12px; flex: 1; }
+    .league-bar { flex: 1; height: 6px; background: var(--surface); border-radius: 3px; overflow: hidden; }
+    .league-bar div { height: 100%; background: var(--accent-dim); border-radius: 3px; }
+    .league-val { color: var(--accent); font-size: 17px; font-weight: 700; min-width: 34px; text-align: right; }
+    .roundup { margin-top: 14px; padding: 14px; background: var(--surface); border-radius: 10px; font-size: 14px; line-height: 1.55; color: var(--text); font-style: italic; white-space: pre-line; }
+
+    /* ---- The reveal ---- */
+    .reveal-banner {
+      display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; margin-bottom: 16px;
+      background: var(--accent); color: var(--bg); border: none; border-radius: 12px; padding: 14px 16px;
+      font-size: 15px; animation: votePulse 1.6s ease-in-out infinite;
+    }
+    .reveal-overlay {
+      position: fixed; inset: 0; z-index: 2000; background: rgba(15,11,8,0.96);
+      display: flex; align-items: center; justify-content: center; padding: 24px; animation: fadeIn 0.3s ease;
+    }
+    .reveal-box { text-align: center; max-width: 420px; width: 100%; }
+    .reveal-kicker { color: var(--text-muted); font-size: 13px; text-transform: uppercase; letter-spacing: 2px; }
+    .reveal-pub { color: var(--text); font-size: 30px; font-weight: 800; margin-top: 8px; line-height: 1.15; }
+    .reveal-drum { font-size: 64px; margin-top: 28px; animation: drum 0.25s ease-in-out infinite alternate; }
+    .reveal-score { color: var(--accent); font-size: 96px; font-weight: 800; line-height: 1; margin-top: 20px; }
+    .reveal-rank { color: var(--text); font-size: 16px; margin-top: 10px; }
+    .reveal-marks { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 26px; }
+    .reveal-chip {
+      background: var(--card); border: 1px solid var(--border); border-radius: 20px; padding: 6px 12px;
+      font-size: 14px; color: var(--text-muted); opacity: 0; animation: popIn 0.35s ease forwards;
+    }
+    .reveal-close { margin-top: 28px; opacity: 0; animation: popIn 0.35s ease forwards; }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes drum { from { transform: rotate(-8deg) scale(1); } to { transform: rotate(8deg) scale(1.1); } }
+    @keyframes popIn { from { opacity: 0; transform: translateY(8px) scale(0.95); } to { opacity: 1; transform: none; } }
+
+    .toast {
+      position: fixed; left: 50%; bottom: calc(90px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 3000;
+      background: var(--text); color: var(--bg); padding: 10px 18px; border-radius: 22px; font-size: 14px; font-weight: 500;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.5); animation: fadeIn 0.2s ease; max-width: 86vw; text-align: center;
+    }
+
     .hidden { display: none; }
 
     /* Install banner */
@@ -343,13 +462,13 @@ const db = firebase.database();
 // Constants
 const MEMBERS = ["Nick", "Denise", "Liz", "Martin", "Kerrie", "Kevin"];
 const CATEGORIES = [
-  { key: "roast_quality", label: "Roast/Meal Quality", emoji: "🍖", desc: "Meat, veg, trimmings, gravy, Yorkshires" },
-  { key: "hero_quantity", label: "Meat/Hero Quantity", emoji: "🥩", desc: "Generous portions? Enough to satisfy?" },
-  { key: "allergy_options", label: "Allergy Options & Quality", emoji: "🌿", desc: "Range and quality of dietary alternatives" },
-  { key: "drinks", label: "Drinks & Beer Selection", emoji: "🍺", desc: "Range, quality, well-kept?" },
-  { key: "atmosphere", label: "Atmosphere & Setting", emoji: "✨", desc: "Ambience, décor, comfort" },
-  { key: "service", label: "Service", emoji: "🤝", desc: "Friendly, attentive, efficient?" },
-  { key: "chat_quality", label: "Chat Quality", emoji: "🗣️", desc: "Banter, conversation, good company" },
+  { key: "roast_quality", short: "Roast", label: "Roast/Meal Quality", emoji: "🍖", desc: "Meat, veg, trimmings, gravy, Yorkshires" },
+  { key: "hero_quantity", short: "Portions", label: "Meat/Hero Quantity", emoji: "🥩", desc: "Generous portions? Enough to satisfy?" },
+  { key: "allergy_options", short: "Allergy", label: "Allergy Options & Quality", emoji: "🌿", desc: "Range and quality of dietary alternatives" },
+  { key: "drinks", short: "Drinks", label: "Drinks & Beer Selection", emoji: "🍺", desc: "Range, quality, well-kept?" },
+  { key: "atmosphere", short: "Atmosphere", label: "Atmosphere & Setting", emoji: "✨", desc: "Ambience, décor, comfort" },
+  { key: "service", short: "Service", label: "Service", emoji: "🤝", desc: "Friendly, attentive, efficient?" },
+  { key: "chat_quality", short: "Chat", social: true, label: "Chat Quality", emoji: "🗣️", desc: "Banter, conversation, good company" },
 ];
 
 // State
@@ -372,6 +491,8 @@ let state = {
   modal: null, // "add-pub", "edit-pub", "export"
   editPubData: null,
   confirmDelete: false,
+  lightbox: null,   // member whose photo is open full-screen
+  reviewYear: null, // year picked on the Members page
 };
 
 // If URL had a valid user, save it
@@ -390,6 +511,8 @@ function checkLoaded() {
   state.loaded = _pubsLoaded && _scoresLoaded && _attendanceLoaded;
   if (state.loaded && !_summariesChecked) {
     _summariesChecked = true;
+    initRevealsSeen();
+    setTimeout(followPubLink, 0);
     setTimeout(generateMissingSummaries, 1000);
   }
 }
@@ -427,6 +550,69 @@ db.ref("appVersion").on("value", (snap) => {
   window.location.reload();
 });
 
+// ---- Auto-update ----
+// There is no build step and no version number, so the app compares itself with
+// what the server is serving: the code and styles it is running against the code
+// and styles in a freshly fetched copy of the page. If they differ, a newer
+// version has been deployed and the app reloads to pick it up.
+const _runningScript = document.currentScript;
+
+function pageSignature(doc, script) {
+  const style = doc.querySelector("head style");
+  const text = (style ? style.textContent : "") + "\u0000" + (script ? script.textContent : "");
+  // Small non-cryptographic hash (djb2) — only used to tell two versions apart
+  let h = 5381;
+  for (let i = 0; i < text.length; i++) h = ((h << 5) + h + text.charCodeAt(i)) | 0;
+  return text.length + ":" + h;
+}
+
+const _runningSignature = pageSignature(document, _runningScript);
+let _updateWaiting = null;
+
+function isUserBusy() {
+  if (state.modal || state.editing) return true;
+  const el = document.activeElement;
+  return !!(el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT"));
+}
+
+function applyUpdateIfIdle() {
+  if (!_updateWaiting || isUserBusy()) return;
+  // Remember which version we reloaded for. If the reload still leaves us out of
+  // step with it (a cache that will not let go), we stop rather than loop.
+  try { sessionStorage.setItem("slc-update-tried", _updateWaiting); } catch (e) {}
+  window.location.reload();
+}
+
+async function checkForUpdate() {
+  if (_updateWaiting) { applyUpdateIfIdle(); return; }
+  try {
+    const res = await fetch(window.location.pathname + "?_=" + Date.now(), { cache: "no-store" });
+    if (!res.ok) return;
+    const doc = new DOMParser().parseFromString(await res.text(), "text/html");
+    const scripts = [...doc.querySelectorAll("script:not([src])")];
+    const main = scripts.sort((a, b) => b.textContent.length - a.textContent.length)[0];
+    if (!main) return;
+    const latest = pageSignature(doc, main);
+    if (latest === _runningSignature) {
+      try { sessionStorage.removeItem("slc-update-tried"); } catch (e) {}
+      return;
+    }
+    let tried = null;
+    try { tried = sessionStorage.getItem("slc-update-tried"); } catch (e) {}
+    if (tried === latest) return; // already reloaded for this version once
+    _updateWaiting = latest;
+    applyUpdateIfIdle();
+  } catch (e) { /* offline or blocked — try again next time */ }
+}
+
+// Check shortly after opening, whenever the app comes back to the foreground,
+// and every few minutes while it stays open.
+setTimeout(checkForUpdate, 3000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) checkForUpdate(); });
+setInterval(checkForUpdate, 5 * 60 * 1000);
+// An update found mid-edit waits here until the form is closed
+setInterval(applyUpdateIfIdle, 15 * 1000);
+
 // Summaries cache
 let summaries = {};
 let summaryStyle = "";
@@ -454,7 +640,7 @@ setInterval(() => {
 
 function getChooserStats(chooserName) {
   if (!chooserName) return null;
-  const chosen = pubList().filter(p => p.chosenBy === chooserName && isScoringOpen(p));
+  const chosen = pubList().filter(p => p.chosenBy === chooserName && isRevealed(p));
   const avgs = chosen.map(p => getPubAverage(p.id)).filter(Boolean);
   if (avgs.length === 0) return null;
   return { avg: (avgs.reduce((a, b) => a + b, 0) / avgs.length).toFixed(1), count: avgs.length };
@@ -497,7 +683,7 @@ async function fetchSummary(pubId) {
 }
 
 async function regenAllSummaries() {
-  const pubs = pubList().filter(p => isScoringOpen(p));
+  const pubs = pubList().filter(p => isRevealed(p));
   const payloads = pubs.map(p => {
     const payload = getPubSummaryPayload(p.id);
     if (!payload) return null;
@@ -547,7 +733,7 @@ async function fetchAnticipation(pubId) {
 }
 
 function generateMissingSummaries() {
-  const missing = pubList().filter(p => isScoringOpen(p) && !summaries[p.id] && getPubSummaryPayload(p.id));
+  const missing = pubList().filter(p => isRevealed(p) && !summaries[p.id] && getPubSummaryPayload(p.id));
   missing.forEach((p, i) => {
     setTimeout(() => fetchSummary(p.id), i * 1500);
   });
@@ -571,6 +757,16 @@ function pubList() {
   return Object.entries(state.pubs).map(([id, pub]) => ({ id, ...pub }));
 }
 
+// ---- Scoring model ----
+// Chat Quality is about the company, not the pub, so it is recorded and shown
+// but left out of the pub's score and rank.
+const RANKED = CATEGORIES.filter((c) => !c.social);
+// A pub needs this many raters before it can take a medal
+const MIN_RATERS = 3;
+// Scores unseal this long after the booking even if someone never votes
+const REVEAL_FALLBACK_MS = 24 * 60 * 60 * 1000;
+const APP_URL = "https://sunday-lunch-club.netlify.app";
+
 function getPubAverage(pubId) {
   const pubScores = Object.entries(state.scores)
     .filter(([key]) => key.startsWith(pubId + ":"))
@@ -578,8 +774,16 @@ function getPubAverage(pubId) {
   if (pubScores.length === 0) return null;
   let sum = 0, count = 0;
   pubScores.forEach((ms) => {
-    CATEGORIES.forEach((cat) => { if (ms[cat.key]) { sum += ms[cat.key]; count++; } });
+    RANKED.forEach((cat) => { if (ms[cat.key]) { sum += ms[cat.key]; count++; } });
   });
+  return count > 0 ? sum / count : null;
+}
+
+// One member's overall mark for one pub (ranked categories only)
+function memberPubAvg(ms) {
+  if (!ms) return null;
+  let sum = 0, count = 0;
+  RANKED.forEach((cat) => { if (ms[cat.key]) { sum += ms[cat.key]; count++; } });
   return count > 0 ? sum / count : null;
 }
 
@@ -648,6 +852,325 @@ function scoringOpensText(pub) {
   return sameDay ? `Voting opens around ${timeStr}` : `Voting opens 30 mins after the ${formatDate(start.toISOString().split("T")[0])} booking`;
 }
 
+// ---- Sealed scores ----
+// Once voting opens, nobody sees anyone else's marks until every person who was
+// there has voted (or 24 hours have passed). Then they are revealed together.
+function wasThere(pubId, m) {
+  return !!((state.attendance[pubId] && state.attendance[pubId][m]) || state.scores[pubId + ":" + m]);
+}
+function attendeesOf(pubId) { return MEMBERS.filter((m) => wasThere(pubId, m)); }
+function pendingVoters(pub) {
+  return MEMBERS.filter((m) => state.attendance[pub.id] && state.attendance[pub.id][m] && !state.scores[pub.id + ":" + m]);
+}
+function isRevealed(pub) {
+  if (!isScoringOpen(pub)) return false;
+  const start = pubStart(pub);
+  if (!start) return true; // legacy pub with scores but no date
+  if (Date.now() >= start.getTime() + REVEAL_FALLBACK_MS) return true;
+  const raters = getRaters(pub.id);
+  return raters.length >= 2 && pendingVoters(pub).length === 0;
+}
+function isSealed(pub) { return isScoringOpen(pub) && !isRevealed(pub); }
+
+// ---- Visits to the same pub ----
+function pubKey(pub) { return (pub.name || "").trim().toLowerCase().replace(/^the\s+/, ""); }
+function visitTime(pub) { const s = pubStart(pub); return s ? s.getTime() : 0; }
+function revealedPubs() { return pubList().filter(isRevealed); }
+function visitsOf(pub) {
+  const key = pubKey(pub);
+  return revealedPubs().filter((p) => pubKey(p) === key).sort((a, b) => visitTime(a) - visitTime(b));
+}
+function previousVisit(pub) {
+  const earlier = visitsOf(pub).filter((p) => p.id !== pub.id && visitTime(p) < visitTime(pub));
+  return earlier.length ? earlier[earlier.length - 1] : null;
+}
+
+// The ranking uses the latest revealed visit to each pub. Pubs with fewer than
+// MIN_RATERS raters are listed separately as provisional and cannot take a medal.
+function rankedPubs() {
+  const latest = {};
+  revealedPubs().forEach((p) => {
+    const k = pubKey(p) || p.id;
+    if (!latest[k] || visitTime(p) > visitTime(latest[k])) latest[k] = p;
+  });
+  const all = Object.values(latest)
+    .map((p) => ({ ...p, avg: getPubAverage(p.id), raterCount: getRaters(p.id).length }))
+    .sort((a, b) => (b.avg ?? -1) - (a.avg ?? -1));
+  return {
+    qualified: all.filter((p) => p.avg && p.raterCount >= MIN_RATERS),
+    provisional: all.filter((p) => !p.avg || p.raterCount < MIN_RATERS),
+  };
+}
+function rankOf(pub) {
+  const q = rankedPubs().qualified;
+  const i = q.findIndex((p) => p.id === pub.id);
+  return i < 0 ? null : { rank: i + 1, of: q.length };
+}
+function ordinal(n) {
+  const s = ["th", "st", "nd", "rd"], v = n % 100;
+  return n + (s[(v - 20) % 10] || s[v] || s[0]);
+}
+function listNames(names) {
+  if (names.length <= 1) return names.join("");
+  return names.slice(0, -1).join(", ") + " and " + names[names.length - 1];
+}
+
+// Strongest and weakest ranked category for a pub (null when there is nothing to compare)
+function bestAndWorst(pubId) {
+  const vals = RANKED.map((c) => ({ cat: c, v: getCatAverage(pubId, c.key) })).filter((x) => x.v);
+  if (vals.length < 2) return null;
+  const best = vals.reduce((a, b) => (b.v > a.v ? b : a));
+  const worst = vals.reduce((a, b) => (b.v < a.v ? b : a));
+  return best.v === worst.v ? null : { best, worst };
+}
+
+// ---- Whose turn to choose ----
+// The member who chose least recently (never-chosen first, in club order).
+function nextChooser() {
+  const last = {};
+  pubList().filter((p) => p.date && p.chosenBy && MEMBERS.includes(p.chosenBy)).forEach((p) => {
+    if (!last[p.chosenBy] || p.date > last[p.chosenBy]) last[p.chosenBy] = p.date;
+  });
+  if (Object.keys(last).length === 0) return null;
+  const name = [...MEMBERS].sort((a, b) => (last[a] || "").localeCompare(last[b] || ""))[0];
+  return { name, last: last[name] || null };
+}
+
+// ---- Candidate votes ----
+function fancyVoters(pub) { return MEMBERS.filter((m) => pub.fancy && pub.fancy[m]); }
+
+// ---- Category champions ----
+function categoryChampions() {
+  const pool = revealedPubs().filter((p) => getRaters(p.id).length >= MIN_RATERS);
+  return RANKED.map((cat) => {
+    let top = null;
+    pool.forEach((p) => {
+      const v = getCatAverage(p.id, cat.key);
+      if (v && (!top || v > top.v)) top = { pub: p, v };
+    });
+    return top ? { cat, ...top } : null;
+  }).filter(Boolean);
+}
+
+// ---- Member statistics (revealed visits only, so nothing sealed leaks) ----
+function memberStats(pubs) {
+  pubs = pubs || revealedPubs();
+  const dated = pubs.filter((p) => p.date);
+  return MEMBERS.map((m) => {
+    const given = pubs.map((p) => memberPubAvg(state.scores[p.id + ":" + m])).filter((v) => v !== null);
+    const picks = pubs.filter((p) => p.chosenBy === m).map((p) => getPubAverage(p.id)).filter(Boolean);
+    const gaps = [];
+    pubs.forEach((p) => {
+      const mine = memberPubAvg(state.scores[p.id + ":" + m]);
+      const others = MEMBERS.filter((o) => o !== m).map((o) => memberPubAvg(state.scores[p.id + ":" + o])).filter((v) => v !== null);
+      if (mine !== null && others.length >= 2) gaps.push(Math.abs(mine - others.reduce((a, b) => a + b, 0) / others.length));
+    });
+    const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
+    return {
+      name: m,
+      rated: given.length, avgGiven: mean(given),
+      picks: picks.length, pickAvg: mean(picks),
+      attended: dated.filter((p) => wasThere(p.id, m)).length, visits: dated.length,
+      gap: gaps.length >= 2 ? mean(gaps) : null,
+    };
+  });
+}
+function mostDivisive(pubs) {
+  let top = null;
+  (pubs || revealedPubs()).forEach((p) => {
+    const vals = MEMBERS.map((m) => memberPubAvg(state.scores[p.id + ":" + m])).filter((v) => v !== null);
+    if (vals.length < 3) return;
+    const mean = vals.reduce((a, b) => a + b, 0) / vals.length;
+    const sd = Math.sqrt(vals.reduce((a, b) => a + (b - mean) ** 2, 0) / vals.length);
+    if (!top || sd > top.sd) top = { pub: p, sd, lo: Math.min(...vals), hi: Math.max(...vals) };
+  });
+  return top && top.sd > 0 ? top : null;
+}
+
+// ---- Small UI helpers that live outside #app, so re-renders don't disturb them ----
+function toast(msg) {
+  const old = document.getElementById("slc-toast");
+  if (old) old.remove();
+  const el = document.createElement("div");
+  el.id = "slc-toast"; el.className = "toast"; el.textContent = msg;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 2600);
+}
+
+function shareText(text) {
+  if (navigator.share) {
+    navigator.share({ text }).catch(() => {});
+  } else if (navigator.clipboard) {
+    navigator.clipboard.writeText(text).then(() => toast("Copied. Paste it into the group chat."));
+  }
+}
+
+// What goes to the group chat for a pub, depending on where it is in its life.
+// Every message ends with a link that opens the app on that pub.
+function pubLink(pub) { return APP_URL + "/?pub=" + encodeURIComponent(pub.id); }
+
+function verdictText(pub) {
+  const link = "\n" + pubLink(pub);
+  const where = pub.area ? ` (${pub.area})` : "";
+  if (isCandidate(pub)) {
+    const who = state.currentUser;
+    const others = fancyVoters(pub).filter((m) => m !== who);
+    return `🍽️ ${who} suggests ${pub.name}${where} for a Sunday lunch.` +
+      (others.length ? ` ${listNames(others)} ${others.length === 1 ? "fancies" : "fancy"} it too.` : "") +
+      ` Fancy it? Give it a 👍 in the app:` + link;
+  }
+  if (isPreLunch(pub)) {
+    const going = MEMBERS.filter((m) => state.attendance[pub.id] && state.attendance[pub.id][m]);
+    const waiting = MEMBERS.filter((m) => !going.includes(m));
+    return `📅 Sunday lunch: ${pub.name}${where}, ${formatDateWeekday(pub.date)}${pub.time ? " at " + formatTime(pub.time) : ""}.` +
+      (going.length ? ` In so far: ${listNames(going)}.` : "") +
+      (waiting.length ? ` ${listNames(waiting)}, are you in?` : " Full house!") + link;
+  }
+  if (isSealed(pub)) {
+    const pend = pendingVoters(pub);
+    const voted = getRaters(pub.id).length;
+    return `🗳️ ${pub.name}: ${voted} voted so far and the scores are sealed until everyone's in.` +
+      (pend.length ? ` Waiting on ${listNames(pend)}.` : " Get your scores in.") + link;
+  }
+  const avg = getPubAverage(pub.id);
+  const r = rankOf(pub);
+  const bw = bestAndWorst(pub.id);
+  let text = `🍽️ ${pub.name}: ${avg ? avg.toFixed(1) + "/5" : "unrated"}`;
+  if (r) text += ` (${ordinal(r.rank)} of ${r.of})`;
+  if (pub.chosenBy) text += `\nChosen by ${pub.chosenBy}`;
+  if (bw) text += `\nBest: ${bw.best.cat.emoji} ${bw.best.cat.short} ${bw.best.v.toFixed(1)} · Weakest: ${bw.worst.cat.emoji} ${bw.worst.cat.short} ${bw.worst.v.toFixed(1)}`;
+  if (summaries[pub.id]) text += `\n"${summaries[pub.id]}"`;
+  return text + link;
+}
+
+// A shared link (?pub=<id>) opens the app on that pub. Candidates and bookings
+// live on the main page, so those scroll into view and flash; visited pubs open
+// their own page. It waits for the data and for the person to be signed in.
+let _pubLink = urlParams.get("pub");
+function followPubLink() {
+  if (!_pubLink || !state.loaded || !state.currentUser) return;
+  const id = _pubLink;
+  _pubLink = null;
+  if (!state.pubs[id]) return;
+  const pub = { id, ...state.pubs[id] };
+  if (isScoringOpen(pub) && !isUpcoming(pub)) { setView("pub-detail", id); return; }
+  setView("leaderboard");
+  const card = document.getElementById("pub-" + id);
+  if (card) { card.scrollIntoView({ block: "center" }); card.classList.add("flash"); }
+}
+
+// ---- The reveal ----
+// Remember which reveals this person has watched, so each plays once.
+function seenReveals() {
+  try { return JSON.parse(localStorage.getItem("slc-reveals-seen") || "null"); } catch (e) { return null; }
+}
+function markRevealSeen(pubId) {
+  const seen = seenReveals() || [];
+  if (!seen.includes(pubId)) seen.push(pubId);
+  try { localStorage.setItem("slc-reveals-seen", JSON.stringify(seen)); } catch (e) {}
+}
+// First run on this device: everything already revealed counts as seen,
+// so old pubs don't all announce themselves at once.
+function initRevealsSeen() {
+  if (seenReveals() !== null) return;
+  try { localStorage.setItem("slc-reveals-seen", JSON.stringify(revealedPubs().map((p) => p.id))); } catch (e) {}
+}
+function unseenReveals() {
+  const seen = seenReveals() || [];
+  const recent = Date.now() - 14 * 24 * 60 * 60 * 1000;
+  return revealedPubs().filter((p) => !seen.includes(p.id) && visitTime(p) > recent && getPubAverage(p.id));
+}
+
+function showReveal(pubId) {
+  const pub = { id: pubId, ...state.pubs[pubId] };
+  const avg = getPubAverage(pubId);
+  if (!state.pubs[pubId] || !avg) return;
+  markRevealSeen(pubId);
+  const r = rankOf(pub);
+  const marks = MEMBERS.map((m) => ({ m, v: memberPubAvg(state.scores[pubId + ":" + m]) })).filter((x) => x.v !== null)
+    .sort((a, b) => a.v - b.v);
+  const old = document.getElementById("slc-reveal");
+  if (old) old.remove();
+  const el = document.createElement("div");
+  el.id = "slc-reveal"; el.className = "reveal-overlay";
+  el.innerHTML = `
+    <div class="reveal-box">
+      <div class="reveal-kicker">The scores are in</div>
+      <div class="reveal-pub serif">${esc(pub.name)}</div>
+      <div class="reveal-drum" id="reveal-drum">🥁</div>
+      <div class="reveal-score serif" id="reveal-score" style="visibility:hidden">0.0</div>
+      <div class="reveal-rank" id="reveal-rank" style="visibility:hidden">
+        ${r ? `${r.rank <= 3 ? ["🥇", "🥈", "🥉"][r.rank - 1] + " " : ""}${ordinal(r.rank)} of ${r.of} on the board` : `Provisional: fewer than ${MIN_RATERS} raters`}
+      </div>
+      <div class="reveal-marks">
+        ${marks.map((x, i) => `<span class="reveal-chip" style="animation-delay:${2.9 + i * 0.35}s">${esc(x.m)} <b class="${scoreColor(x.v)}">${x.v.toFixed(1)}</b></span>`).join("")}
+      </div>
+      <button class="btn-primary reveal-close" id="reveal-close" style="animation-delay:${3.2 + marks.length * 0.35}s">See the detail</button>
+    </div>`;
+  document.body.appendChild(el);
+  const close = () => { el.remove(); setView("pub-detail", pubId); };
+  el.querySelector("#reveal-close").onclick = close;
+  setTimeout(() => {
+    const drum = el.querySelector("#reveal-drum"), score = el.querySelector("#reveal-score"), rank = el.querySelector("#reveal-rank");
+    if (!drum) return;
+    drum.style.display = "none";
+    score.style.visibility = "visible";
+    const t0 = performance.now(), dur = 1100;
+    const tick = (t) => {
+      const k = Math.min(1, (t - t0) / dur);
+      score.textContent = (avg * (1 - Math.pow(1 - k, 3))).toFixed(1);
+      if (k < 1) requestAnimationFrame(tick); else { score.textContent = avg.toFixed(1); rank.style.visibility = "visible"; }
+    };
+    requestAnimationFrame(tick);
+  }, 1500);
+}
+
+// ---- Photos ----
+// One plate photo per person per visit, shrunk in the browser and stored under
+// photos/{pubId}/{member}. Loaded only for the pub being viewed.
+let photos = {}, photosPubId = null, photosRef = null, photosBlocked = false;
+function watchPhotos(pubId) {
+  if (photosPubId === pubId) return;
+  if (photosRef) photosRef.off();
+  photos = {}; photosPubId = pubId; photosRef = null;
+  if (!pubId) return;
+  photosRef = db.ref("photos/" + pubId);
+  photosRef.on("value", (snap) => {
+    photos = snap.val() || {};
+    if (state.view === "pub-detail" && state.selectedPubId === pubId) render();
+  }, () => { photosBlocked = true; if (state.view === "pub-detail") render(); });
+}
+
+function shrinkImage(file, maxSide, quality) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+      const c = document.createElement("canvas");
+      c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      resolve(c.toDataURL("image/jpeg", quality));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("Not an image")); };
+    img.src = url;
+  });
+}
+
+async function uploadPhoto(pubId, file) {
+  if (!file) return;
+  toast("Adding your photo…");
+  try {
+    const dataUrl = await shrinkImage(file, 1100, 0.72);
+    await db.ref("photos/" + pubId + "/" + state.currentUser).set(dataUrl);
+    toast("Photo added");
+  } catch (e) {
+    if (String(e && e.code || e).toLowerCase().includes("permission")) { photosBlocked = true; render(); }
+    toast("Couldn't save the photo");
+  }
+}
+
 function scoreColor(val) {
   if (!val) return "score-none";
   return val >= 4 ? "score-good" : val >= 3 ? "score-mid" : "score-low";
@@ -679,6 +1202,7 @@ function login(name) {
   state.currentUser = name;
   localStorage.setItem("slc-user", name);
   render();
+  followPubLink();
 }
 
 function logout() {
@@ -693,7 +1217,18 @@ function setView(v, pubId) {
   state.editing = false;
   state.draft = {};
   state.draftComment = "";
+  state.lightbox = null;
+  watchPhotos(v === "pub-detail" ? pubId : null);
   render();
+  window.scrollTo(0, 0);
+}
+
+// Open a pub with the star form ready, for "Vote now"
+function voteOn(pubId) {
+  setView("pub-detail", pubId);
+  startEditing();
+  const card = document.getElementById("my-scores-card");
+  if (card) card.scrollIntoView({ block: "start" });
 }
 
 function openModal(type, data) {
@@ -712,7 +1247,8 @@ function closeModal() {
 
 function savePub(pubData) {
   const id = pubData.id || db.ref("pubs").push().key;
-  db.ref("pubs/" + id).set({
+  // update, not set: a pub also carries its candidate votes, which a set would wipe
+  db.ref("pubs/" + id).update({
     name: pubData.name || "TBD",
     area: pubData.area || "",
     lat: pubData.lat || "",
@@ -726,11 +1262,15 @@ function savePub(pubData) {
 
 function deletePub(pubId) {
   db.ref("pubs/" + pubId).remove();
-  // Also remove scores for this pub
+  // Take everything that hangs off the pub with it
   Object.keys(state.scores).forEach((key) => {
     if (key.startsWith(pubId + ":")) db.ref("scores/" + key).remove();
   });
+  ["attendance", "summaries", "anticipation", "photos"].forEach((node) => {
+    db.ref(node + "/" + pubId).remove().catch(() => {});
+  });
   closeModal();
+  if (state.selectedPubId === pubId) setView("leaderboard");
 }
 
 function startEditing() {
@@ -754,14 +1294,26 @@ function saveScores() {
   const data = {};
   CATEGORIES.forEach((c) => { if (state.draft[c.key]) data[c.key] = state.draft[c.key]; });
   if (state.draftComment.trim()) data._comment = state.draftComment.trim();
+  if (Object.keys(data).length === 0) { toast("Give at least one star first"); return; }
+  const wasSealed = isSealed({ id: pubId, ...state.pubs[pubId] });
   db.ref("scores/" + pubId + ":" + state.currentUser).set(data);
+  // Anyone who votes was there
+  db.ref("attendance/" + pubId + "/" + state.currentUser).set(true).catch(() => {});
   state.editing = false;
   render();
 
-  // Regenerate summary if there's a comment
-  if (data._comment) {
-    setTimeout(() => fetchSummary(pubId), 500);
-  }
+  setTimeout(() => {
+    const pub = state.pubs[pubId] && { id: pubId, ...state.pubs[pubId] };
+    if (!pub) return;
+    if (isRevealed(pub)) {
+      // The verdict is written from everyone's marks, so only once they are all in
+      fetchSummary(pubId);
+      if (wasSealed) showReveal(pubId); // this vote was the last one needed
+    } else {
+      const pend = pendingVoters(pub);
+      toast(pend.length ? "Sealed. Waiting on " + listNames(pend) : "Saved. Sealed until the others vote");
+    }
+  }, 500);
 }
 
 function cancelEditing() {
@@ -825,25 +1377,31 @@ function renderInstallBanner() {
 // Render
 function render() {
   const app = document.getElementById("app");
+  const page = (body) => renderHeader() + renderInstallBanner() + renderNav() + '<div class="content">' + body + '</div>';
 
   if (!state.currentUser) {
     app.innerHTML = renderLogin() + renderInstallBanner();
   } else if (!state.loaded) {
-    app.innerHTML = renderHeader() + renderInstallBanner() + '<div style="text-align:center;padding:80px 20px;color:var(--text-muted)"><div style="font-size:32px;margin-bottom:12px">🍽️</div>Loading...</div>';
     app.innerHTML = renderHeader() + '<div style="text-align:center;padding:80px 20px;color:var(--text-muted)"><div style="font-size:32px;margin-bottom:12px">🍽️</div>Loading...</div>';
+    bindEvents();
     return;
-  } else if (state.view === "leaderboard") {
-    app.innerHTML = renderHeader() + renderInstallBanner() + renderNav() + '<div class="content">' + renderLeaderboard() + '</div>';
   } else if (state.view === "pub-detail" && state.selectedPubId) {
-    app.innerHTML = renderHeader() + renderInstallBanner() + renderNav() + '<div class="content">' + renderPubDetail() + '</div>';
+    app.innerHTML = page(renderPubDetail());
   } else if (state.view === "my-scores") {
-    app.innerHTML = renderHeader() + renderInstallBanner() + renderNav() + '<div class="content">' + renderMyScores() + '</div>';
+    app.innerHTML = page(renderMyScores());
+  } else if (state.view === "members") {
+    app.innerHTML = page(renderMembers());
   } else if (state.view === "settings") {
-    app.innerHTML = renderHeader() + renderInstallBanner() + renderNav() + '<div class="content">' + renderSettings() + '</div>';
+    app.innerHTML = page(renderSettings());
+  } else {
+    app.innerHTML = page(renderLeaderboard());
   }
 
   if (state.modal) {
     app.innerHTML += renderModal();
+  }
+  if (state.lightbox && photos[state.lightbox]) {
+    app.innerHTML += `<div class="modal-overlay lightbox" data-action="close-lightbox"><img src="${photos[state.lightbox]}" alt="${esc(state.lightbox)}'s plate"></div>`;
   }
 
   bindEvents();
@@ -865,71 +1423,149 @@ function renderLogin() {
 }
 
 function renderHeader() {
+  const partner = COUPLES[state.currentUser];
   return `
     <div class="header">
-      <div class="header-left">
-        <span style="font-size:24px">🍽️</span>
-        <span class="header-title serif">Sunday Lunch Club</span>
-      </div>
+      <span class="header-title serif">Sunday Lunch Club</span>
       <div class="header-right">
-        <span style="color:var(--accent);font-size:14px;font-weight:600">${esc(state.currentUser)}</span>
-        ${state.currentUser === "Nick" || isAdmin ? `<span data-action="toggle-admin" style="background:${isAdmin ? 'var(--danger)' : 'none'};color:${isAdmin ? '#fff' : 'var(--text-dim)'};font-size:10px;font-weight:700;padding:2px 6px;border-radius:4px;cursor:pointer">ADMIN</span>` : ''}
-        ${isAdmin ? '<button class="header-switch" data-action="logout">Switch</button>' : `<button class="header-switch" data-action="switch-partner" style="color:var(--text-muted)">As ${esc(COUPLES[state.currentUser])}</button>`}
-        <button data-action="settings" style="background:none;border:none;color:var(--text-muted);font-size:20px;padding:0;cursor:pointer">⚙️</button>
+        ${isAdmin ? `<span data-action="toggle-admin" class="admin-badge" title="Tap to leave admin mode">ADMIN</span>` : ""}
+        ${isAdmin
+          ? `<button class="header-switch" data-action="logout">${esc(state.currentUser)} · Switch</button>`
+          : `<button class="header-switch" data-action="switch-partner" title="Switch to ${esc(partner)}"><b>${esc(state.currentUser)}</b> ⇄ ${esc(partner)}</button>`}
+        <button data-action="settings" class="header-cog" aria-label="Settings">⚙️</button>
       </div>
     </div>`;
 }
 
 function renderNav() {
   const tabs = [
-    { key: "leaderboard", label: "🏆 Leaderboard" },
-    { key: "my-scores", label: "📝 My Scores" },
+    { key: "leaderboard", label: "🏆 Pubs" },
+    { key: "members", label: "🏅 Members" },
+    { key: "my-scores", label: "📝 Mine" },
   ];
   return `
     <div class="nav">
       ${tabs.map((t) => `<button class="nav-tab ${state.view === t.key ? 'active' : ''}" data-nav="${t.key}">${t.label}</button>`).join("")}
-      <button class="nav-add" data-action="add-pub">+ Add Pub</button>
     </div>`;
+}
+
+function renderAttendPills(pub) {
+  return MEMBERS.map((m) => {
+    const going = state.attendance[pub.id] && state.attendance[pub.id][m];
+    const canToggle = m === state.currentUser || (isAdmin && state.currentUser === "Nick");
+    return `<span class="attend-pill ${going ? 'going' : ''} ${canToggle ? 'tappable' : ''}" ${canToggle ? `data-action="toggle-attend" data-pub-id="${pub.id}" data-member="${esc(m)}"` : ""}>${esc(m)}${going ? " ✓" : ""}</span>`;
+  }).join("");
+}
+
+function pubMeta(pub, longDate) {
+  return [pub.area ? esc(pub.area) : "", pub.date ? (longDate ? formatDate(pub.date, true) : formatDate(pub.date)) : "", pub.chosenBy ? "Chosen by " + esc(pub.chosenBy) : ""]
+    .filter(Boolean).join(" · ");
+}
+
+function renderRankCard(pub, medal) {
+  const bw = bestAndWorst(pub.id);
+  const prev = previousVisit(pub);
+  const prevAvg = prev ? getPubAverage(prev.id) : null;
+  const visitNo = visitsOf(pub).findIndex((p) => p.id === pub.id) + 1;
+  return `
+    <button class="pub-card" data-action="view-pub" data-pub-id="${pub.id}">
+      <div class="pub-card-top" style="margin-bottom:0">
+        <div style="min-width:0">
+          <div style="display:flex;align-items:center;gap:8px">
+            ${medal ? `<span style="font-size:22px">${medal}</span>` : ""}
+            <span class="serif pub-name">${esc(pub.name)}</span>
+          </div>
+          <div class="pub-meta">${pubMeta(pub)}</div>
+        </div>
+        <div style="text-align:right;flex-shrink:0;padding-left:10px">
+          ${pub.avg ? `<div class="serif pub-score">${pub.avg.toFixed(1)}</div>` : '<span style="color:var(--text-dim);font-size:13px">Unrated</span>'}
+          <div class="pub-raters">${pub.raterCount} ${pub.raterCount === 1 ? "rater" : "raters"}</div>
+        </div>
+      </div>
+      ${bw || prev ? `<div class="pub-facts">
+        ${bw ? `<span>Best ${bw.best.cat.emoji} <b class="${scoreColor(bw.best.v)}">${bw.best.v.toFixed(1)}</b></span><span>Weakest ${bw.worst.cat.emoji} <b class="${scoreColor(bw.worst.v)}">${bw.worst.v.toFixed(1)}</b></span>` : ""}
+        ${prev ? `<span>Visit ${visitNo}${prevAvg ? ` · last time ${prevAvg.toFixed(1)}` : ""}</span>` : ""}
+      </div>` : ""}
+      ${summaries[pub.id] ? `<div class="pub-quip">"${esc(summaries[pub.id])}"</div>` : ""}
+    </button>`;
+}
+
+function renderSealedCard(pub) {
+  const voted = getRaters(pub.id);
+  const pend = pendingVoters(pub);
+  const iVoted = !!state.scores[pub.id + ":" + state.currentUser];
+  return `
+    <button class="pub-card sealed${isVotingLive(pub) ? ' voting-live' : ''}" data-action="${iVoted ? "view-pub" : "vote-pub"}" data-pub-id="${pub.id}">
+      ${!iVoted ? `<div class="vote-now-banner">🗳️ Voting's open. Tap to rate your lunch</div>` : ""}
+      <div class="pub-card-top" style="margin-bottom:0">
+        <div style="min-width:0">
+          <span class="serif pub-name">${esc(pub.name)}</span>
+          <div class="pub-meta">${pubMeta(pub)}</div>
+        </div>
+        <div style="text-align:right;flex-shrink:0;padding-left:10px">
+          <div style="font-size:26px;line-height:1">🔒</div>
+          <div class="pub-raters">${voted.length} voted</div>
+        </div>
+      </div>
+      <div class="pub-facts"><span>${pend.length
+        ? "Sealed. Waiting on " + esc(listNames(pend))
+        : voted.length < 2 ? "Sealed until at least two have voted" : "Sealed"}</span></div>
+    </button>`;
 }
 
 function renderLeaderboard() {
   const pubs = pubList();
-  const futurePubs = pubs.filter(isUpcoming).sort((a, b) => (pubStart(a)?.getTime() ?? 0) - (pubStart(b)?.getTime() ?? 0));
-  const candidatePubs = pubs.filter(isCandidate).sort((a, b) => (a.name || "").localeCompare(b.name || ""));
-  const pastPubs = pubs.filter(isScoringOpen).sort((a, b) => (getPubAverage(b.id) ?? -1) - (getPubAverage(a.id) ?? -1));
+  const fab = `<button class="fab" data-action="add-pub" aria-label="Add a pub">+ Pub</button>`;
 
   if (pubs.length === 0) {
     return `<div class="empty-state"><div style="font-size:48px;margin-bottom:16px">🍺</div>
-      <h2 class="serif">No pubs yet</h2><p>Add your first pub visit to get started.</p></div>`;
+      <h2 class="serif">No pubs yet</h2><p>Add a pub to get started.</p></div>` + fab;
   }
+
+  const futurePubs = pubs.filter(isUpcoming).sort((a, b) => visitTime(a) - visitTime(b));
+  const candidatePubs = pubs.filter(isCandidate)
+    .sort((a, b) => fancyVoters(b).length - fancyVoters(a).length || (a.name || "").localeCompare(b.name || ""));
+  const sealedPubs = pubs.filter(isSealed).sort((a, b) => visitTime(b) - visitTime(a));
+  const { qualified, provisional } = rankedPubs();
+  const openPubs = pubs.filter(isScoringOpen);
 
   let html = '<div style="padding-top:20px">';
 
+  // The reveal: scores that have unsealed since this person last looked
+  unseenReveals().forEach((p) => {
+    html += `<button class="reveal-banner" data-action="reveal-pub" data-pub-id="${p.id}">
+      <span style="font-size:26px">🎉</span>
+      <span><b>The scores are in for ${esc(p.name)}</b><br><span style="font-size:13px;opacity:0.85">Tap for the reveal</span></span>
+    </button>`;
+  });
+
   // Nudge: attended but not scored
-  const unscored = pastPubs.filter(p => {
+  const unscored = openPubs.filter((p) => {
     const attended = state.attendance[p.id] && state.attendance[p.id][state.currentUser];
-    const scored = state.scores[p.id + ":" + state.currentUser];
-    return attended && !scored;
+    return attended && !state.scores[p.id + ":" + state.currentUser];
   });
   if (unscored.length > 0) {
     html += `<div style="background:var(--accent-glow);border:1px solid var(--accent-dim);border-radius:12px;padding:14px 16px;margin-bottom:20px">
-      <div style="font-size:14px;color:var(--accent);font-weight:600;margin-bottom:8px">🍽️ You were there — how was it?</div>
-      ${unscored.map(p => `<button class="unscored-btn" data-action="view-pub" data-pub-id="${p.id}" style="margin-bottom:4px">${esc(p.name)} <span style="color:var(--accent);font-size:13px">→ Rate now</span></button>`).join("")}
+      <div style="font-size:14px;color:var(--accent);font-weight:600;margin-bottom:8px">🍽️ You were there. How was it?</div>
+      ${unscored.map((p) => `<button class="unscored-btn" data-action="vote-pub" data-pub-id="${p.id}" style="margin-bottom:4px">${esc(p.name)} <span style="color:var(--accent);font-size:13px">→ Rate now</span></button>`).join("")}
     </div>`;
   }
 
+  const next = nextChooser();
+
   if (futurePubs.length > 0) {
-    html += `<h2 class="serif" style="font-size:20px;font-weight:700;margin:0 0 14px">📅 Coming Up</h2>`;
+    html += `<h2 class="serif section-h">📅 Coming Up</h2>`;
     futurePubs.forEach((pub) => {
+      const count = MEMBERS.filter((m) => state.attendance[pub.id] && state.attendance[pub.id][m]).length;
+      const emoji = ["😢", "😶", "🙂", "😊", "😄", "🤩", "😍"][count];
+      const iVoted = !!state.scores[pub.id + ":" + state.currentUser];
       html += `
-        <div class="upcoming-card">
+        <div class="upcoming-card" id="pub-${pub.id}">
           <div style="display:flex;justify-content:space-between;align-items:flex-start">
             <div>
               <span class="serif" style="font-size:19px;font-weight:700">${esc(pub.name || "TBD")}</span>
               <span class="upcoming-badge">Upcoming</span>
-              <div class="pub-meta">
-                ${pub.area ? esc(pub.area) : ""}${pub.area && pub.date ? " · " : ""}${pub.date ? formatDateWeekday(pub.date) : ""}${pub.chosenBy ? " · Chosen by " + esc(pub.chosenBy) : ""}
-              </div>
+              <div class="pub-meta">${[pub.area ? esc(pub.area) : "", pub.date ? formatDateWeekday(pub.date) : "", pub.chosenBy ? "Chosen by " + esc(pub.chosenBy) : ""].filter(Boolean).join(" · ")}</div>
             </div>
             <button class="edit-btn" data-action="edit-pub" data-pub-id="${pub.id}">Edit</button>
           </div>
@@ -937,163 +1573,165 @@ function renderLeaderboard() {
           <div style="position:relative">
             <div class="attend-row" style="padding-right:60px">
               <span style="font-size:13px;color:var(--text-dim);padding:4px 0">Who's in?</span>
-              ${MEMBERS.map((m) => {
-                const going = state.attendance[pub.id] && state.attendance[pub.id][m];
-                const canToggle = m === state.currentUser || (isAdmin && state.currentUser === "Nick");
-                return `<span class="attend-pill ${going ? 'going' : ''} ${canToggle ? 'tappable' : ''}" ${canToggle ? `data-action="toggle-attend" data-pub-id="${pub.id}" data-member="${esc(m)}"` : ""}>${esc(m)}${going ? " ✓" : ""}</span>`;
-              }).join("")}
+              ${renderAttendPills(pub)}
             </div>
-            ${(() => {
-              const count = MEMBERS.filter(m => state.attendance[pub.id] && state.attendance[pub.id][m]).length;
-              const emoji = ["😢", "😶", "🙂", "😊", "😄", "🤩", "😍"][count];
-              const anim = count === 6 ? "animation:celebrate 1.2s ease-in-out infinite;" : "";
-              return `<span style="position:absolute;right:0;top:50%;transform:translateY(-50%);font-size:56px;line-height:1;${anim}">${emoji}</span>`;
-            })()}
+            <span style="position:absolute;right:0;top:50%;transform:translateY(-50%);font-size:56px;line-height:1;${count === 6 ? "animation:celebrate 1.2s ease-in-out infinite;" : ""}">${emoji}</span>
           </div>
-          ${anticipation[pub.id] ? `<div style="margin-top:10px;font-size:13px;color:var(--text-muted);font-style:italic;line-height:1.4">"${esc(anticipation[pub.id])}"</div>` : ""}
+          ${anticipation[pub.id] ? `<div class="pub-quip">"${esc(anticipation[pub.id])}"</div>` : ""}
           <div style="display:flex;align-items:center;justify-content:space-between;margin-top:10px;flex-wrap:wrap;gap:10px">
             ${isVotingLive(pub)
-              ? `<button class="vote-now-btn" data-action="view-pub" data-pub-id="${pub.id}">🗳️ ${state.scores[pub.id + ":" + state.currentUser] ? "Update your score" : "Vote now — how's lunch?"}</button>`
+              ? `<button class="vote-now-btn" data-action="vote-pub" data-pub-id="${pub.id}">🗳️ ${iVoted ? "Update your score" : "Vote now. How's lunch?"}</button>`
               : `<span class="upcoming-note" style="margin:0">${esc(scoringOpensText(pub))}</span>`}
-            ${pub.name && pub.name !== "TBD" ? `<a href="${directionsUrl(pub)}" target="_blank" rel="noopener" class="edit-btn" style="text-decoration:none;font-size:13px">📍 Directions</a>` : ''}
+            <span style="display:flex;gap:8px">
+              ${pub.name && pub.name !== "TBD" && !isScoringOpen(pub) ? `<button class="edit-btn" data-action="share-verdict" data-pub-id="${pub.id}">📤 Who's in?</button>` : ""}
+              ${pub.name && pub.name !== "TBD" ? `<a href="${directionsUrl(pub)}" target="_blank" rel="noopener" class="edit-btn" style="text-decoration:none;font-size:13px">📍 Directions</a>` : ''}
+            </span>
           </div>
         </div>`;
     });
     html += '<div style="margin-bottom:28px"></div>';
   }
 
-  if (candidatePubs.length > 0) {
-    html += `<h2 class="serif" style="font-size:20px;font-weight:700;margin:0 0 6px">📋 Candidates</h2>
-      <p style="color:var(--text-dim);font-size:13px;margin:0 0 14px">Pubs on the list. Add a date and it moves to Coming Up.</p>`;
+  if (candidatePubs.length > 0 || next) {
+    html += `<h2 class="serif section-h" style="margin-bottom:6px">📋 Candidates</h2>
+      <p class="section-sub">${next ? `<b style="color:var(--accent)">${esc(next.name)}</b> is next to choose${next.last ? ` (last chose ${formatDate(next.last)})` : " (hasn't chosen yet)"}. ` : ""}${candidatePubs.length ? "Tap 👍 on the ones you fancy." : "No candidates yet. Add one with + Pub."}</p>`;
     candidatePubs.forEach((pub) => {
+      const voters = fancyVoters(pub);
+      const mine = voters.includes(state.currentUser);
       html += `
-        <div class="candidate-card">
+        <div class="candidate-card" id="pub-${pub.id}">
           <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px">
-            <div>
+            <div style="min-width:0">
               <span class="serif" style="font-size:18px;font-weight:700">${esc(pub.name || "TBD")}</span>
-              <span class="candidate-badge">Candidate</span>
-              <div class="pub-meta">
-                ${pub.area ? esc(pub.area) : "No address yet"}${pub.chosenBy ? " · Put forward by " + esc(pub.chosenBy) : ""}
-              </div>
+              <div class="pub-meta">${pub.area ? esc(pub.area) : "No address yet"}${pub.chosenBy ? " · Put forward by " + esc(pub.chosenBy) : ""}</div>
             </div>
-            <button class="edit-btn" data-action="edit-pub" data-pub-id="${pub.id}">Edit</button>
+            <button class="fancy-btn ${mine ? 'on' : ''}" data-action="toggle-fancy" data-pub-id="${pub.id}">👍 ${voters.length || ""}</button>
           </div>
-          <div style="display:flex;align-items:center;justify-content:space-between;margin-top:12px;flex-wrap:wrap;gap:10px">
-            <button class="btn-secondary" data-action="edit-pub" data-pub-id="${pub.id}" style="padding:6px 14px;font-size:13px;border-color:var(--accent-dim);color:var(--accent)">📅 Set a date</button>
-            ${pub.name && pub.name !== "TBD" ? `<a href="${directionsUrl(pub)}" target="_blank" rel="noopener" class="edit-btn" style="text-decoration:none;font-size:13px">📍 Directions</a>` : ''}
+          ${voters.length ? `<div class="pub-facts" style="margin-top:8px"><span>Fancied by ${esc(listNames(voters))}</span></div>` : ""}
+          <div style="display:flex;align-items:center;gap:8px;margin-top:12px;flex-wrap:wrap">
+            ${pub.name && pub.name !== "TBD" ? `<button class="edit-btn suggest-btn" data-action="share-verdict" data-pub-id="${pub.id}">📤 Suggest it</button>` : ""}
+            <button class="edit-btn" data-action="edit-pub" data-pub-id="${pub.id}">📅 Set a date</button>
+            ${pub.name && pub.name !== "TBD" ? `<a href="${directionsUrl(pub)}" target="_blank" rel="noopener" class="edit-btn" style="text-decoration:none">📍 Map</a>` : ''}
+            <span style="flex:1"></span>
+            <button class="link-btn" data-action="edit-pub" data-pub-id="${pub.id}">Edit</button>
           </div>
         </div>`;
     });
     html += '<div style="margin-bottom:28px"></div>';
   }
 
-  html += `<h2 class="serif" style="font-size:24px;font-weight:700;margin:0 0 20px">🏆 Pub Rankings</h2>`;
+  html += `<h2 class="serif section-h" style="font-size:24px">🏆 Pub Rankings</h2>`;
 
-  if (pastPubs.length === 0) {
+  const champs = categoryChampions();
+  if (champs.length > 0) {
+    html += `<div class="champ-strip">${champs.map((c) => `
+      <button class="champ-chip" data-action="view-pub" data-pub-id="${c.pub.id}">
+        <span class="champ-cat">${c.cat.emoji} Best ${esc(c.cat.short.toLowerCase())}</span>
+        <span class="champ-pub">${esc(c.pub.name)}</span>
+        <span class="champ-score">${c.v.toFixed(1)}</span>
+      </button>`).join("")}</div>`;
+  }
+
+  sealedPubs.forEach((pub) => { html += renderSealedCard(pub); });
+
+  if (qualified.length === 0 && provisional.length === 0 && sealedPubs.length === 0) {
     html += `<p style="color:var(--text-muted);font-size:14px">No scored pubs yet.</p>`;
   }
 
-  pastPubs.forEach((pub, idx) => {
-    const avg = getPubAverage(pub.id);
-    const raters = getRaters(pub.id);
-    const medal = idx === 0 && avg ? "🥇" : idx === 1 && avg ? "🥈" : idx === 2 && avg ? "🥉" : "";
+  qualified.forEach((pub, idx) => { html += renderRankCard(pub, ["🥇", "🥈", "🥉"][idx] || ""); });
 
-    html += `
-      <button class="pub-card${isVotingLive(pub) ? ' voting-live' : ''}" data-action="view-pub" data-pub-id="${pub.id}">
-        ${isVotingLive(pub) && !state.scores[pub.id + ":" + state.currentUser] ? `<div class="vote-now-banner">🗳️ Voting's open — tap to rate your lunch</div>` : ""}
-        <div class="pub-card-top">
-          <div>
-            <div style="display:flex;align-items:center;gap:8px">
-              ${medal ? `<span style="font-size:22px">${medal}</span>` : ""}
-              <span class="serif pub-name">${esc(pub.name)}</span>
-            </div>
-            <div class="pub-meta">
-              ${pub.area ? esc(pub.area) : ""}${pub.area && pub.date ? " · " : ""}${pub.date ? formatDate(pub.date) : ""}${pub.chosenBy ? " · Chosen by " + esc(pub.chosenBy) : ""}
-            </div>
-          </div>
-          <div style="text-align:right">
-            ${avg ? `<div class="serif pub-score">${avg.toFixed(1)}</div>` : '<span style="color:var(--text-dim);font-size:13px">Unrated</span>'}
-            <div class="pub-raters">${raters.length > 0 ? raters.map(r => esc(r)).join(", ") : "No ratings yet"}</div>
-          </div>
-        </div>
-        ${avg ? `<div class="pub-cats">${CATEGORIES.map((cat) => {
-          const v = getCatAverage(pub.id, cat.key);
-          return `<div class="pub-cat"><span class="pub-cat-emoji">${cat.emoji}</span><span class="pub-cat-label">${cat.label}</span><span class="pub-cat-score ${scoreColor(v)}">${v ? v.toFixed(1) : "—"}</span></div>`;
-        }).join("")}</div>` : ""}
-        ${summaries[pub.id] ? `<div style="margin-top:10px;font-size:13px;color:var(--text-muted);font-style:italic;line-height:1.4">"${esc(summaries[pub.id])}"</div>` : ""}
-      </button>`;
-  });
+  if (provisional.length > 0) {
+    html += `<div class="section-label-muted" style="margin:22px 0 4px">Provisional</div>
+      <p class="section-sub">Fewer than ${MIN_RATERS} raters, so no medal yet.</p>`;
+    provisional.forEach((pub) => { html += renderRankCard(pub, ""); });
+  }
 
-  html += '</div>';
+  html += '</div>' + fab;
   return html;
 }
 
 function renderPubDetail() {
+  if (!state.pubs[state.selectedPubId]) return `<div style="padding-top:20px"><button class="back-btn" data-action="back">← Back</button><p style="color:var(--text-muted)">That pub is no longer on the list.</p></div>`;
   const pub = { id: state.selectedPubId, ...state.pubs[state.selectedPubId] };
-  if (!pub) return "";
-  const avg = getPubAverage(pub.id);
-  const raters = getRaters(pub.id);
   const future = !isScoringOpen(pub);
+  const sealed = isSealed(pub);
+  const revealed = isRevealed(pub);
+  const avg = revealed ? getPubAverage(pub.id) : null;
+  const raters = getRaters(pub.id);
   const myScores = state.scores[pub.id + ":" + state.currentUser] || {};
-  const hasMyScores = Object.keys(myScores).filter(k => k !== "_comment").length > 0;
+  const hasMyScores = Object.keys(myScores).filter((k) => k !== "_comment").length > 0;
+  const named = pub.name && pub.name !== "TBD";
+  const adminPowers = isAdmin && state.currentUser === "Nick";
 
   let html = '<div style="padding-top:20px">';
-  html += `<button class="back-btn" data-action="back">← Back to Leaderboard</button>`;
+  html += `<button class="back-btn" data-action="back">← Back to the pubs</button>`;
 
   // Pub info
-  html += `<div class="detail-card" style="position:relative">
-    ${!future && pub.name && pub.name !== "TBD" ? `<button data-action="revisit-pub" data-pub-id="${pub.id}" style="position:absolute;top:16px;right:16px;background:none;border:none;font-size:20px;cursor:pointer;opacity:0.5" title="Revisit this pub">🔄</button>` : ""}
-    <h1 class="serif detail-title" style="padding-right:40px">${esc(pub.name)}</h1>
-    <div class="pub-meta" style="margin-top:6px">
-      ${pub.area ? esc(pub.area) : ""}${pub.area && pub.date ? " · " : ""}${pub.date ? formatDate(pub.date, true) : ""}${pub.chosenBy ? " · Chosen by " + esc(pub.chosenBy) : ""}
-    </div>
-    ${!future ? `<div style="display:flex;gap:12px;margin-top:10px;align-items:center">
-      ${pub.name && pub.name !== "TBD" ? `<a href="${directionsUrl(pub)}" target="_blank" rel="noopener" style="color:var(--text-dim);font-size:12px;text-decoration:none">📍 Directions</a>` : ""}
-      ${isAdmin && state.currentUser === "Nick" ? `<button class="edit-btn" data-action="edit-pub" data-pub-id="${pub.id}" style="font-size:11px;padding:3px 10px">✏️ Edit</button>` : ""}
-    </div>` : ""}`;
+  html += `<div class="detail-card">
+    <h1 class="serif detail-title">${esc(pub.name)}</h1>
+    <div class="pub-meta" style="margin-top:6px">${pubMeta(pub, true)}</div>
+    <div style="display:flex;gap:8px;margin-top:12px;align-items:center;flex-wrap:wrap">
+      ${named ? `<a href="${directionsUrl(pub)}" target="_blank" rel="noopener" class="edit-btn" style="text-decoration:none">📍 Directions</a>` : ""}
+      ${!future && named ? `<button class="edit-btn" data-action="share-verdict" data-pub-id="${pub.id}">📤 ${sealed ? "Nudge the group" : "Share the verdict"}</button>` : ""}
+      ${revealed && named ? `<button class="edit-btn" data-action="revisit-pub" data-pub-id="${pub.id}">🔄 Go again</button>` : ""}
+      ${adminPowers || future ? `<button class="edit-btn" data-action="edit-pub" data-pub-id="${pub.id}">✏️ Edit</button>` : ""}
+    </div>`;
+
+  if (sealed) {
+    const pend = pendingVoters(pub);
+    html += `<div class="sealed-box">
+      <div style="font-size:34px;line-height:1">🔒</div>
+      <div>
+        <div style="font-weight:600;color:var(--text)">Scores are sealed</div>
+        <div style="font-size:13px;color:var(--text-muted);margin-top:3px;line-height:1.45">
+          ${raters.length} voted so far${pend.length ? ". Waiting on " + esc(listNames(pend)) : ""}.
+          Everyone's marks are revealed together once all who were there have voted, or 24 hours after the booking.
+        </div>
+      </div>
+    </div>`;
+  }
 
   if (avg) {
+    const r = rankOf(pub);
+    const chat = getCatAverage(pub.id, "chat_quality");
     html += `<div style="margin-top:20px">
-      <div style="display:flex;align-items:baseline;gap:8px;margin-bottom:16px">
+      <div style="display:flex;align-items:baseline;gap:8px;margin-bottom:16px;flex-wrap:wrap">
         <span class="serif detail-avg">${avg.toFixed(1)}</span>
-        <span style="color:var(--text-muted);font-size:14px">/ 5 overall · ${raters.map(r => esc(r)).join(", ")}</span>
+        <span style="color:var(--text-muted);font-size:14px">/ 5 · ${r ? `${ordinal(r.rank)} of ${r.of}` : `provisional (${raters.length} ${raters.length === 1 ? "rater" : "raters"})`}</span>
       </div>
       <div style="display:flex;flex-direction:column;gap:10px">
-        ${CATEGORIES.map((cat) => {
+        ${RANKED.map((cat) => {
           const v = getCatAverage(pub.id, cat.key);
-          const pct = v ? (v / 5) * 100 : 0;
           const col = !v ? "var(--text-dim)" : v >= 4 ? "var(--success)" : v >= 3 ? "var(--accent)" : "var(--danger)";
-          return `<div style="display:flex;align-items:center;gap:12px">
-            <span style="font-size:16px;width:24px;text-align:center">${cat.emoji}</span>
-            <span style="font-size:13px;color:var(--text-muted);width:160px;flex-shrink:0">${cat.label}</span>
-            <div style="flex:1">
-              ${v ? `<div class="score-bar-wrap">
-                <div class="score-bar-bg"><div class="score-bar-fill" style="width:${pct}%;background:${col}"></div></div>
-                <span class="score-bar-val" style="color:${col}">${v.toFixed(1)}</span>
-              </div>` : `<span style="color:var(--text-dim);font-size:13px">No scores yet</span>`}
-            </div>
+          return `<div class="bar-row">
+            <span class="bar-label">${cat.emoji} ${cat.label}</span>
+            ${v ? `<div class="score-bar-wrap">
+              <div class="score-bar-bg"><div class="score-bar-fill" style="width:${(v / 5) * 100}%;background:${col}"></div></div>
+              <span class="score-bar-val" style="color:${col}">${v.toFixed(1)}</span>
+            </div>` : `<span style="color:var(--text-dim);font-size:13px">Not scored</span>`}
           </div>`;
         }).join("")}
       </div>
+      ${chat ? `<div class="chat-line">🗣️ Chat Quality <b class="${scoreColor(chat)}">${chat.toFixed(1)}</b> <span>· about the company, so it doesn't count towards the pub's score</span></div>` : ""}
     </div>`;
   }
   html += `</div>`;
 
-  // Comment summary
-  if (!future) {
-    const allComments = MEMBERS.map(m => {
+  // The verdict
+  if (revealed) {
+    const allComments = MEMBERS.map((m) => {
       const ms = state.scores[pub.id + ":" + m];
       return ms && ms._comment ? { name: m, comment: ms._comment } : null;
     }).filter(Boolean);
     if (allComments.length > 0) {
       const summary = summaries[pub.id];
       html += `<div class="detail-card">
-        <h3 class="serif" style="font-size:18px;font-weight:700;margin:0 0 8px">💬 The Verdict</h3>
-        ${summary ? `<div style="font-size:15px;color:var(--text);line-height:1.5;font-style:italic">"${esc(summary)}"</div>` : `<div style="font-size:13px;color:var(--text-dim)">Generating summary...</div>`}
+        <h3 class="serif card-h" style="margin-bottom:8px">💬 The Verdict</h3>
+        ${summary ? `<div style="font-size:15px;color:var(--text);line-height:1.5;font-style:italic">"${esc(summary)}"</div>` : `<div style="font-size:13px;color:var(--text-dim)">Writing the verdict…</div>`}
         <details style="margin-top:12px">
           <summary style="font-size:13px;color:var(--accent);cursor:pointer">What everyone actually said</summary>
           <div style="margin-top:10px">
-            ${allComments.map(c => `<div style="margin-bottom:8px"><span style="font-size:13px;font-weight:600;color:var(--text)">${esc(c.name)}:</span> <span style="font-size:13px;color:var(--text-muted);font-style:italic">"${esc(c.comment)}"</span></div>`).join("")}
+            ${allComments.map((c) => `<div style="margin-bottom:8px"><span style="font-size:13px;font-weight:600;color:var(--text)">${esc(c.name)}:</span> <span style="font-size:13px;color:var(--text-muted);font-style:italic">"${esc(c.comment)}"</span></div>`).join("")}
           </div>
         </details>
       </div>`;
@@ -1102,51 +1740,44 @@ function renderPubDetail() {
   }
 
   // My scores
-  html += `<div class="detail-card" style="border-color:${state.editing ? 'var(--accent-dim)' : 'var(--border)'}">
+  html += `<div class="detail-card" id="my-scores-card" style="border-color:${state.editing ? 'var(--accent-dim)' : 'var(--border)'}">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
-      <h3 class="serif" style="font-size:18px;font-weight:700;margin:0">
-        ${future ? "Scoring Not Yet Open" : hasMyScores ? "My Scores" : "Rate This Pub"}
-      </h3>`;
-
-  if (!future && hasMyScores && !state.editing) {
-    html += `<button class="btn-edit-score" data-action="start-edit">Edit</button>`;
-  }
-  if (!future && !hasMyScores && !state.editing) {
-    html += `<button class="btn-score" data-action="start-edit">Score Now</button>`;
-  }
-  html += `</div>`;
+      <h3 class="serif card-h">${future ? "Scoring Not Yet Open" : hasMyScores ? "My Scores" : "Rate This Pub"}</h3>
+      ${!future && hasMyScores && !state.editing ? `<button class="btn-edit-score" data-action="start-edit">Edit</button>` : ""}
+      ${!future && !hasMyScores && !state.editing ? `<button class="btn-score" data-action="start-edit">Score Now</button>` : ""}
+    </div>`;
 
   if (future) {
     html += `<div style="color:var(--text-dim);font-size:14px;font-style:italic">
       ${pubStart(pub)
-        ? esc(scoringOpensText(pub)) + " — about 30 minutes after the booking. Enjoy the lunch first!"
-        : "Date to be confirmed. Add a date once it's booked — voting opens about 30 minutes after the start."}</div>`;
+        ? esc(scoringOpensText(pub)) + ". Enjoy the lunch first!"
+        : "This is a candidate. Give it a date once it's booked, and voting opens about 30 minutes after the start."}</div>`;
   }
 
   if (!future && (state.editing || hasMyScores)) {
     html += `<div style="display:flex;flex-direction:column;gap:14px">`;
     CATEGORIES.forEach((cat) => {
       const val = state.editing ? (state.draft[cat.key] || 0) : (myScores[cat.key] || 0);
-      html += `<div style="display:flex;align-items:center;justify-content:space-between">
-        <div>
+      html += `<div class="star-row">
+        <div style="min-width:0">
           <span style="font-size:14px">${cat.emoji} ${cat.label}</span>
-          ${state.editing ? `<div style="font-size:11px;color:var(--text-dim);margin-top:1px">${cat.desc}</div>` : ""}
+          ${state.editing ? `<div style="font-size:11px;color:var(--text-dim);margin-top:1px">${cat.desc}${cat.social ? ". For the record only" : ""}</div>` : ""}
         </div>
         <div class="stars">
-          ${[1,2,3,4,5].map((s) => `<button class="star-btn ${s <= val ? 'active' : ''}" 
-            style="font-size:${state.editing ? 26 : 22}px;color:${s <= val ? 'var(--star)' : 'var(--star-empty)'};${!state.editing ? 'cursor:default' : ''}"
+          ${[1, 2, 3, 4, 5].map((s) => `<button class="star-btn ${s <= val ? 'active' : ''}"
+            style="font-size:${state.editing ? 28 : 22}px;color:${s <= val ? 'var(--star)' : 'var(--star-empty)'};${!state.editing ? 'cursor:default' : ''}"
             ${state.editing ? `data-action="set-star" data-cat="${cat.key}" data-val="${s}"` : ""}
           >★</button>`).join("")}
-          ${state.editing && !val ? '<span class="star-hint">skip if n/a</span>' : ""}
         </div>
       </div>`;
     });
 
     if (state.editing) {
       html += `<div style="margin-top:4px">
-        <label class="form-label">Notes (optional)</label>
+        <label class="form-label">Notes (these feed the verdict)</label>
         <textarea class="form-input form-textarea" id="score-comment" placeholder="Best roast potatoes ever, dodgy gravy...">${esc(state.draftComment)}</textarea>
       </div>
+      <div style="font-size:12px;color:var(--text-dim)">Skip any category that doesn't apply. Tap a star again to clear it.</div>
       <div style="display:flex;gap:10px;margin-top:4px">
         <button class="btn-primary" data-action="save-scores">Save Scores</button>
         <button class="btn-secondary" data-action="cancel-edit">Cancel</button>
@@ -1158,67 +1789,104 @@ function renderPubDetail() {
   }
   html += `</div>`;
 
-  // Who was there (past pubs only)
+  // Photos
+  if (!future) {
+    const entries = MEMBERS.filter((m) => photos[m]).map((m) => ({ m, src: photos[m] }));
+    const mine = !!photos[state.currentUser];
+    html += `<div class="detail-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+        <h3 class="serif card-h">📷 The Plates</h3>
+        ${photosBlocked ? "" : `<label class="btn-edit-score" style="cursor:pointer">${mine ? "Replace mine" : "Add yours"}
+          <input type="file" accept="image/*" id="photo-input" data-pub-id="${pub.id}" style="display:none"></label>`}
+      </div>
+      ${photosBlocked
+        ? `<div style="font-size:13px;color:var(--text-dim)">Photos aren't switched on yet. The database needs a rule for the <code>photos</code> path.</div>`
+        : entries.length === 0
+          ? `<div style="font-size:13px;color:var(--text-dim)">No photos yet. Add a picture of your plate.</div>`
+          : `<div class="photo-grid">${entries.map((e) => `
+              <button class="photo-tile" data-action="open-photo" data-member="${esc(e.m)}">
+                <img src="${e.src}" alt="${esc(e.m)}'s plate" loading="lazy">
+                <span>${esc(e.m)}</span>
+              </button>`).join("")}</div>
+            ${mine ? `<button class="link-btn" data-action="remove-photo" data-pub-id="${pub.id}" style="margin-top:10px">Remove my photo</button>` : ""}`}
+    </div>`;
+  }
+
+  // Who was there
   if (!future) {
     html += `<div class="detail-card">
-      <h3 class="serif" style="font-size:18px;font-weight:700;margin:0 0 12px">Who Was There?</h3>
-      <div class="attend-row">
-        ${MEMBERS.map((m) => {
-          const going = state.attendance[pub.id] && state.attendance[pub.id][m];
-          const canToggle = m === state.currentUser || (isAdmin && state.currentUser === "Nick");
-          return `<span class="attend-pill ${going ? 'going' : ''} ${canToggle ? 'tappable' : ''}" ${canToggle ? `data-action="toggle-attend" data-pub-id="${pub.id}" data-member="${esc(m)}"` : ""}>${esc(m)}${going ? " ✓" : ""}</span>`;
-        }).join("")}
-      </div>
+      <h3 class="serif card-h" style="margin-bottom:4px">Who Was There?</h3>
+      ${sealed ? `<div style="font-size:12px;color:var(--text-dim)">The reveal waits for everyone ticked here, so keep it accurate.</div>` : ""}
+      <div class="attend-row">${renderAttendPills(pub)}</div>
     </div>`;
   }
 
   // Everyone's scores
   html += `<div class="detail-card">
-    <h3 class="serif" style="font-size:18px;font-weight:700;margin:0 0 16px">Individual Scores</h3>`;
-
+    <h3 class="serif card-h" style="margin-bottom:16px">Individual Scores</h3>`;
   MEMBERS.forEach((m) => {
     const ms = state.scores[pub.id + ":" + m];
+    const removeBtn = adminPowers && ms ? `<button class="btn-danger" style="padding:4px 10px;font-size:11px" data-action="delete-score" data-score-key="${pub.id}:${m}">Remove</button>` : "";
     if (!ms) {
       const attended = state.attendance[pub.id] && state.attendance[pub.id][m];
-      html += `<div class="member-card"><div class="member-unrated"><span>${esc(m)}</span><span>${attended ? 'Not yet rated' : 'Didn\'t lunch this time'}</span></div></div>`;
+      html += `<div class="member-card"><div class="member-unrated"><span>${esc(m)}</span><span>${future ? "" : attended ? "Not yet rated" : "Didn't lunch this time"}</span></div></div>`;
       return;
     }
-    const mRated = CATEGORIES.filter(c => ms[c.key]).length;
-    const mAvg = mRated > 0 ? CATEGORIES.reduce((sum, c) => sum + (ms[c.key] || 0), 0) / mRated : null;
+    if (sealed) {
+      html += `<div class="member-card"><div class="member-unrated"><span>${esc(m)}</span><span style="display:flex;align-items:center;gap:10px">🔒 Voted ${removeBtn}</span></div></div>`;
+      return;
+    }
+    const mAvg = memberPubAvg(ms);
     html += `<div class="member-card">
       <div class="member-top">
         <span class="member-name">${esc(m)}</span>
         <div style="display:flex;align-items:center;gap:10px">
           <span class="member-avg serif">${mAvg !== null ? mAvg.toFixed(1) : "—"}</span>
-          ${isAdmin && state.currentUser === "Nick" ? `<button class="btn-danger" style="padding:4px 10px;font-size:11px" data-action="delete-score" data-score-key="${pub.id}:${m}">Remove</button>` : ""}
+          ${removeBtn}
         </div>
       </div>
       <div class="pub-cats">
         ${CATEGORIES.map((cat) => {
           const v = ms[cat.key];
-          return `<div class="pub-cat"><span class="pub-cat-emoji">${cat.emoji}</span><span class="pub-cat-label">${cat.label}</span><span class="pub-cat-score ${scoreColor(v)}">${v || "—"}</span></div>`;
+          return `<div class="pub-cat"><span class="pub-cat-emoji">${cat.emoji}</span><span class="pub-cat-label">${cat.short}</span><span class="pub-cat-score ${scoreColor(v)}">${v || "—"}</span></div>`;
         }).join("")}
       </div>
       ${ms._comment ? `<div class="member-comment">"${esc(ms._comment)}"</div>` : ""}
     </div>`;
   });
+  html += `</div>`;
 
-  html += `</div></div>`;
+  // Other visits to the same pub
+  const others = visitsOf(pub).filter((p) => p.id !== pub.id);
+  if (others.length > 0) {
+    html += `<div class="detail-card">
+      <h3 class="serif card-h" style="margin-bottom:12px">Other Visits</h3>
+      ${others.map((p) => {
+        const a = getPubAverage(p.id);
+        return `<button class="scored-btn" data-action="view-pub" data-pub-id="${p.id}">
+          <span style="color:var(--text);font-size:15px">${p.date ? formatDate(p.date) : "Undated"}${p.chosenBy ? ` <span style="color:var(--text-dim);font-size:13px">· ${esc(p.chosenBy)}'s pick</span>` : ""}</span>
+          <span style="color:var(--accent);font-weight:700" class="serif">${a ? a.toFixed(1) : "—"}</span>
+        </button>`;
+      }).join("")}
+    </div>`;
+  }
+
+  html += `</div>`;
   return html;
 }
 
 function renderMyScores() {
-  const pubs = pubList().filter((p) => isScoringOpen(p));
+  const pubs = pubList().filter((p) => isScoringOpen(p)).sort((a, b) => visitTime(b) - visitTime(a));
   const scored = pubs.filter((p) => state.scores[p.id + ":" + state.currentUser]);
   const unscored = pubs.filter((p) => !state.scores[p.id + ":" + state.currentUser]);
 
   let html = '<div style="padding-top:20px">';
-  html += `<h2 class="serif" style="font-size:24px;font-weight:700;margin:0 0 20px">📝 My Scores</h2>`;
+  html += `<h2 class="serif section-h" style="font-size:24px">📝 My Scores</h2>`;
 
   if (unscored.length > 0) {
     html += `<div style="margin-bottom:24px"><div class="section-label">Needs your scores</div>`;
     unscored.forEach((pub) => {
-      html += `<button class="unscored-btn" data-action="view-pub" data-pub-id="${pub.id}">${esc(pub.name)} <span style="color:var(--accent);font-size:13px">→ Rate now</span></button>`;
+      html += `<button class="unscored-btn" data-action="vote-pub" data-pub-id="${pub.id}">${esc(pub.name)} <span style="color:var(--text-dim);font-size:13px">${pub.date ? "· " + formatDate(pub.date) : ""}</span> <span style="color:var(--accent);font-size:13px">→ Rate now</span></button>`;
     });
     html += `</div>`;
   }
@@ -1226,11 +1894,10 @@ function renderMyScores() {
   if (scored.length > 0) {
     html += `<div><div class="section-label-muted">Scored</div>`;
     scored.forEach((pub) => {
-      const ms = state.scores[pub.id + ":" + state.currentUser];
-      const mRated = CATEGORIES.filter(c => ms[c.key]).length;
-      const mAvg = mRated > 0 ? CATEGORIES.reduce((sum, c) => sum + (ms[c.key] || 0), 0) / mRated : null;
+      const mAvg = memberPubAvg(state.scores[pub.id + ":" + state.currentUser]);
+      const group = isRevealed(pub) ? getPubAverage(pub.id) : null;
       html += `<button class="scored-btn" data-action="view-pub" data-pub-id="${pub.id}">
-        <span style="color:var(--text);font-size:15px">${esc(pub.name)}</span>
+        <span style="color:var(--text);font-size:15px;text-align:left">${esc(pub.name)}<br><span style="color:var(--text-dim);font-size:12px">${pub.date ? formatDate(pub.date) : ""}${group ? ` · the group gave ${group.toFixed(1)}` : isSealed(pub) ? " · 🔒 sealed" : ""}</span></span>
         <span style="color:var(--accent);font-weight:700" class="serif">${mAvg !== null ? mAvg.toFixed(1) : "—"}</span>
       </button>`;
     });
@@ -1238,11 +1905,174 @@ function renderMyScores() {
   }
 
   if (scored.length === 0 && unscored.length === 0) {
-    html += `<div style="text-align:center;padding:40px 20px;color:var(--text-muted)">No pub visits yet. Add one to get started!</div>`;
+    html += `<div style="text-align:center;padding:40px 20px;color:var(--text-muted)">No pub visits yet.</div>`;
   }
 
   html += '</div>';
   return html;
+}
+
+// ---- Members page ----
+function yearsWithVisits() {
+  const years = [...new Set(revealedPubs().filter((p) => p.date).map((p) => p.date.slice(0, 4)))];
+  return years.sort().reverse();
+}
+
+function awardsFor(stats, pubs) {
+  const top = (arr, f, dir) => {
+    const pool = arr.filter((s) => f(s) !== null && f(s) !== undefined);
+    if (pool.length < 2) return null;
+    const best = pool.reduce((a, b) => (dir * (f(b) - f(a)) > 0 ? b : a));
+    // No award when everyone is level
+    return pool.every((s) => f(s) === f(best)) ? null : best;
+  };
+  const out = [];
+  const chooser = top(stats.filter((s) => s.picks > 0), (s) => s.pickAvg, 1);
+  if (chooser) out.push({ emoji: "🎯", title: "Best chooser", name: chooser.name, detail: `Picks average ${chooser.pickAvg.toFixed(1)} over ${chooser.picks}` });
+  const harsh = top(stats.filter((s) => s.rated >= 2), (s) => s.avgGiven, -1);
+  if (harsh) out.push({ emoji: "🧐", title: "Harshest critic", name: harsh.name, detail: `Gives ${harsh.avgGiven.toFixed(1)} on average` });
+  const soft = top(stats.filter((s) => s.rated >= 2), (s) => s.avgGiven, 1);
+  if (soft && (!harsh || soft.name !== harsh.name)) out.push({ emoji: "🥰", title: "Soft touch", name: soft.name, detail: `Gives ${soft.avgGiven.toFixed(1)} on average` });
+  const present = top(stats.filter((s) => s.visits > 0), (s) => s.attended, 1);
+  if (present) out.push({ emoji: "🪑", title: "Ever-present", name: present.name, detail: `${present.attended} of ${present.visits} lunches` });
+  const odd = top(stats, (s) => s.gap, 1);
+  if (odd) out.push({ emoji: "🙃", title: "The contrarian", name: odd.name, detail: `${odd.gap.toFixed(1)} away from the rest, on average` });
+  const div = mostDivisive(pubs);
+  if (div) out.push({ emoji: "⚔️", title: "Most divisive pub", name: div.pub.name, detail: `Marks ran from ${div.lo.toFixed(1)} to ${div.hi.toFixed(1)}`, pubId: div.pub.id });
+  return out;
+}
+
+function yearReview(year) {
+  const pubs = revealedPubs().filter((p) => p.date && p.date.startsWith(year));
+  const rated = pubs.map((p) => ({ ...p, avg: getPubAverage(p.id), raterCount: getRaters(p.id).length })).filter((p) => p.avg)
+    .sort((a, b) => b.avg - a.avg);
+  const strong = rated.filter((p) => p.raterCount >= MIN_RATERS);
+  const pool = strong.length ? strong : rated;
+  return {
+    year, pubs, rated,
+    best: pool[0] || null,
+    worst: pool.length >= 3 ? pool[pool.length - 1] : null,
+    stats: memberStats(pubs),
+  };
+}
+
+function renderMembers() {
+  const all = revealedPubs();
+  let html = '<div style="padding-top:20px">';
+  html += `<h2 class="serif section-h" style="font-size:24px">🏅 Members</h2>`;
+
+  if (all.filter((p) => getPubAverage(p.id)).length === 0) {
+    return html + `<p style="color:var(--text-muted);font-size:14px">The league starts once the first scores are revealed.</p></div>`;
+  }
+
+  const stats = memberStats(all);
+  const awards = awardsFor(stats, all);
+
+  if (awards.length > 0) {
+    html += `<div class="award-grid">${awards.map((a) => `
+      <${a.pubId ? `button data-action="view-pub" data-pub-id="${a.pubId}"` : "div"} class="award-card">
+        <div class="award-emoji">${a.emoji}</div>
+        <div class="award-title">${a.title}</div>
+        <div class="award-name serif">${esc(a.name)}</div>
+        <div class="award-detail">${esc(a.detail)}</div>
+      </${a.pubId ? "button" : "div"}>`).join("")}</div>`;
+  }
+
+  // Chooser league
+  const choosers = stats.filter((s) => s.picks > 0).sort((a, b) => b.pickAvg - a.pickAvg);
+  const noPicks = stats.filter((s) => s.picks === 0).map((s) => s.name);
+  html += `<div class="detail-card">
+    <h3 class="serif card-h" style="margin-bottom:4px">🎯 The Chooser League</h3>
+    <p class="section-sub">How the pubs each person picked have scored.</p>
+    ${choosers.map((s, i) => `<div class="league-row">
+      <span class="league-pos">${i + 1}</span>
+      <span class="league-name">${esc(s.name)}</span>
+      <span class="league-note">${s.picks} ${s.picks === 1 ? "pick" : "picks"}</span>
+      <span class="league-val serif ${scoreColor(s.pickAvg)}">${s.pickAvg.toFixed(1)}</span>
+    </div>`).join("")}
+    ${noPicks.length ? `<div style="font-size:12px;color:var(--text-dim);margin-top:10px">Yet to choose: ${esc(listNames(noPicks))}</div>` : ""}
+  </div>`;
+
+  // How each person scores
+  const scorers = stats.filter((s) => s.rated > 0).sort((a, b) => a.avgGiven - b.avgGiven);
+  html += `<div class="detail-card">
+    <h3 class="serif card-h" style="margin-bottom:4px">🧐 Who Marks Hardest</h3>
+    <p class="section-sub">Average mark each person gives, toughest first.</p>
+    ${scorers.map((s) => `<div class="league-row">
+      <span class="league-name">${esc(s.name)}</span>
+      <span class="league-note">${s.rated} rated</span>
+      <div class="league-bar"><div style="width:${(s.avgGiven / 5) * 100}%"></div></div>
+      <span class="league-val serif">${s.avgGiven.toFixed(1)}</span>
+    </div>`).join("")}
+  </div>`;
+
+  // Attendance
+  const att = [...stats].sort((a, b) => b.attended - a.attended);
+  if (att[0] && att[0].visits > 0) {
+    html += `<div class="detail-card">
+      <h3 class="serif card-h" style="margin-bottom:12px">🪑 Attendance</h3>
+      ${att.map((s) => `<div class="league-row">
+        <span class="league-name">${esc(s.name)}</span>
+        <div class="league-bar"><div style="width:${(s.attended / s.visits) * 100}%"></div></div>
+        <span class="league-val" style="font-size:14px">${s.attended}/${s.visits}</span>
+      </div>`).join("")}
+    </div>`;
+  }
+
+  // Year in review
+  const years = yearsWithVisits();
+  if (years.length > 0) {
+    const year = years.includes(state.reviewYear) ? state.reviewYear : years[0];
+    const yr = yearReview(year);
+    const yrAwards = awardsFor(yr.stats, yr.pubs).filter((a) => !a.pubId).slice(0, 3);
+    const roundup = summaries["_year_" + year];
+    const adminPowers = isAdmin && state.currentUser === "Nick";
+    html += `<div class="detail-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:10px">
+        <h3 class="serif card-h">📅 The Year in Lunches</h3>
+        ${years.length > 1 ? `<select class="form-input" id="review-year" style="width:auto;padding:6px 10px;font-size:14px">${years.map((y) => `<option ${y === year ? "selected" : ""}>${y}</option>`).join("")}</select>` : `<span class="serif" style="color:var(--accent);font-size:18px;font-weight:700">${year}</span>`}
+      </div>
+      <div class="pub-facts" style="margin:0 0 12px"><span>${yr.pubs.length} ${yr.pubs.length === 1 ? "lunch" : "lunches"}</span>${yr.rated.length ? `<span>Average ${(yr.rated.reduce((a, p) => a + p.avg, 0) / yr.rated.length).toFixed(1)}</span>` : ""}</div>
+      ${yr.best ? `<button class="scored-btn" data-action="view-pub" data-pub-id="${yr.best.id}">
+        <span style="text-align:left"><span style="font-size:12px;color:var(--text-dim)">🏆 Pub of the Year${Number(year) === new Date().getFullYear() ? " so far" : ""}</span><br><span style="color:var(--text);font-size:15px">${esc(yr.best.name)}</span></span>
+        <span style="color:var(--accent);font-weight:700" class="serif">${yr.best.avg.toFixed(1)}</span></button>` : ""}
+      ${yr.worst ? `<button class="scored-btn" data-action="view-pub" data-pub-id="${yr.worst.id}">
+        <span style="text-align:left"><span style="font-size:12px;color:var(--text-dim)">🥄 Wooden spoon</span><br><span style="color:var(--text);font-size:15px">${esc(yr.worst.name)}</span></span>
+        <span style="color:var(--danger);font-weight:700" class="serif">${yr.worst.avg.toFixed(1)}</span></button>` : ""}
+      ${yrAwards.length ? `<div class="pub-facts" style="margin-top:10px">${yrAwards.map((a) => `<span>${a.emoji} ${a.title}: <b style="color:var(--text)">${esc(a.name)}</b></span>`).join("")}</div>` : ""}
+      ${roundup ? `<div class="roundup">${esc(roundup)}</div>` : ""}
+      ${yr.rated.length >= 2 && (!roundup || adminPowers) ? `<button class="btn-secondary" data-action="write-roundup" data-year="${year}" style="margin-top:12px;font-size:13px;border-color:var(--accent-dim);color:var(--accent)">✍️ ${roundup ? "Rewrite" : "Write"} the ${year} round-up</button>` : ""}
+    </div>`;
+  }
+
+  html += '</div>';
+  return html;
+}
+
+async function writeRoundup(year, btn) {
+  const yr = yearReview(year);
+  if (yr.rated.length < 2) return;
+  const awards = awardsFor(yr.stats, yr.pubs);
+  if (btn) { btn.textContent = "Writing…"; btn.disabled = true; }
+  try {
+    const res = await fetch("/api/summarise", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        type: "yearly", year,
+        finished: Number(year) < new Date().getFullYear(),
+        visits: yr.rated.map((p) => ({ name: p.name, date: p.date, score: p.avg.toFixed(1), chosenBy: p.chosenBy || null, quip: summaries[p.id] || null })),
+        best: yr.best ? yr.best.name : null,
+        worst: yr.worst ? yr.worst.name : null,
+        awards: awards.map((a) => `${a.title}: ${a.name} (${a.detail})`),
+        style: summaryStyle || null,
+      }),
+    });
+    const data = await res.json();
+    if (data.summary) db.ref("summaries/_year_" + year).set(data.summary);
+    else toast("Couldn't write the round-up just now");
+  } catch (e) { toast("Couldn't write the round-up just now"); }
+  if (btn) { btn.disabled = false; render(); }
 }
 
 function renderSettings() {
@@ -1256,6 +2086,19 @@ function renderSettings() {
     <h3 class="serif" style="font-size:18px;font-weight:700;margin:0 0 12px">📥 Export / Import</h3>
     <button class="btn-primary" data-action="export" style="margin-bottom:8px">Export / Import Data</button>
   </div>`;
+
+  // Admin mode switch (Nick only)
+  if (state.currentUser === "Nick" || isAdmin) {
+    html += `<div class="detail-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
+        <div>
+          <h3 class="serif card-h">🔐 Admin mode</h3>
+          <div style="font-size:13px;color:var(--text-muted);margin-top:4px">Edit any pub, remove scores, switch to any member.</div>
+        </div>
+        <button class="${isAdmin ? "btn-danger-confirm" : "btn-secondary"}" data-action="toggle-admin">${isAdmin ? "On" : "Off"}</button>
+      </div>
+    </div>`;
+  }
 
   // Admin section
   if (adminPowers) {
@@ -1318,8 +2161,94 @@ function renderPubLocationFields(prefix, pub) {
     </div>`;
 }
 
-// Look up addresses for whatever is in the name field and list them under the area field.
-// Works on the live DOM rather than through render(), so nothing typed elsewhere is lost.
+// ---- Address lookup ----
+// Runs in the browser against two free OpenStreetMap search services. Photon is
+// tried first because it copes better with partial pub names; Nominatim is the
+// fallback. Both are biased to the club's patch around Farnham.
+const HOME = { lat: 51.2, lon: -0.8 };                                  // near Farnham
+const HOME_BOX = { left: -1.45, top: 51.45, right: -0.30, bottom: 50.85 }; // Winchester to Guildford to Midhurst
+const VENUE_TYPES = ["pub", "restaurant", "bar", "cafe", "biergarten", "hotel", "guest_house", "inn"];
+
+function milesFromHome(lat, lon) {
+  const dx = (lon - HOME.lon) * 43.3, dy = (lat - HOME.lat) * 69;
+  return Math.sqrt(dx * dx + dy * dy);
+}
+function uniqueParts(parts) {
+  const out = [];
+  parts.filter(Boolean).forEach((x) => { if (!out.includes(x)) out.push(x); });
+  return out;
+}
+
+async function searchPhoton(query) {
+  const url = "https://photon.komoot.io/api/?" + new URLSearchParams({
+    q: query, lat: HOME.lat, lon: HOME.lon, limit: "15", lang: "en", bbox: "-8.7,49.8,1.8,60.9",
+  });
+  const res = await fetch(url);
+  if (!res.ok) throw new Error("Photon " + res.status);
+  const data = await res.json();
+  return (data.features || []).map((f) => {
+    const p = f.properties || {}, c = (f.geometry && f.geometry.coordinates) || [];
+    if (!p.name || c.length < 2) return null;
+    const town = p.city || p.town || p.village;
+    const local = p.locality || p.district;
+    return {
+      name: p.name,
+      label: uniqueParts([[p.housenumber, p.street].filter(Boolean).join(" "), local, town, p.county]).join(", "),
+      area: uniqueParts([local, town]).join(", ") || p.county || "",
+      lat: String(c[1]), lon: String(c[0]),
+      venue: VENUE_TYPES.includes(p.osm_value),
+    };
+  }).filter(Boolean);
+}
+
+async function searchNominatim(query) {
+  const base = { q: query, format: "jsonv2", addressdetails: "1", countrycodes: "gb", limit: "8" };
+  const call = async (extra) => {
+    const res = await fetch("https://nominatim.openstreetmap.org/search?" + new URLSearchParams({ ...base, ...extra }), { headers: { "Accept-Language": "en-GB" } });
+    if (!res.ok) throw new Error("Nominatim " + res.status);
+    return res.json();
+  };
+  let rows = await call({ viewbox: `${HOME_BOX.left},${HOME_BOX.top},${HOME_BOX.right},${HOME_BOX.bottom}`, bounded: "1" });
+  if (rows.length < 3) rows = rows.concat(await call({}));
+  return rows.map((r) => {
+    const a = r.address || {};
+    const bits = (r.display_name || "").split(",").map((x) => x.trim());
+    const name = r.name || bits[0];
+    const town = a.town || a.city || a.municipality;
+    const local = a.village || a.hamlet || a.suburb || a.neighbourhood;
+    const rest = bits.filter((b) => b !== "United Kingdom" && b !== "England" && b !== name && !/^[A-Z]{1,2}\d/.test(b));
+    return {
+      name, label: rest.slice(0, 4).join(", "),
+      area: uniqueParts([local, town]).join(", ") || a.county || "",
+      lat: String(r.lat), lon: String(r.lon),
+      venue: VENUE_TYPES.includes(r.type),
+    };
+  });
+}
+
+// Pubs and restaurants first, nearest to home first, no repeats
+function tidyPlaces(list) {
+  const seen = new Set();
+  return list
+    .filter((r) => { const k = r.name.toLowerCase() + "|" + Number(r.lat).toFixed(3) + "|" + Number(r.lon).toFixed(3); if (seen.has(k)) return false; seen.add(k); return true; })
+    .map((r) => ({ ...r, miles: milesFromHome(Number(r.lat), Number(r.lon)) }))
+    .sort((a, b) => (b.venue - a.venue) || (a.miles - b.miles))
+    .slice(0, 8);
+}
+
+async function lookupPlaces(query) {
+  const errors = [];
+  for (const [label, fn] of [["Photon", searchPhoton], ["Nominatim", searchNominatim]]) {
+    try {
+      const found = tidyPlaces(await fn(query));
+      if (found.length > 0) return { results: found, errors };
+    } catch (e) { errors.push(label + ": " + (e && e.message ? e.message : "failed")); }
+  }
+  return { results: [], errors };
+}
+
+// List matching addresses under the address field. Works on the live DOM rather
+// than through render(), so nothing typed elsewhere in the form is lost.
 let _placeLookupSeq = 0;
 async function findPlaces(prefix) {
   const nameEl = document.getElementById(prefix + "-name");
@@ -1332,39 +2261,29 @@ async function findPlaces(prefix) {
   }
   const seq = ++_placeLookupSeq;
   box.innerHTML = `<div class="place-status">Searching around Farnham…</div>`;
-  try {
-    const res = await fetch("/api/places", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ query }),
-    });
-    const data = await res.json();
-    if (seq !== _placeLookupSeq) return; // a newer search has started
-    if (!res.ok) throw new Error(data.error || "Lookup failed");
-    const results = data.results || [];
-    if (results.length === 0) {
-      box.innerHTML = `<div class="place-status">Nothing found. Type the address in yourself.</div>`;
-      return;
-    }
-    box.innerHTML = results.map((r, i) => `
-      <button type="button" class="place-option" data-place-index="${i}">
-        <span class="place-option-name">${esc(r.name)}</span>
-        <span class="place-option-label">${esc(r.label)}</span>
-      </button>`).join("") +
-      `<button type="button" class="place-option place-option-none" data-place-none="1">None of these — I'll type it</button>`;
-    box.querySelectorAll("[data-place-index]").forEach((btn) => {
-      btn.onclick = () => choosePlace(prefix, results[Number(btn.dataset.placeIndex)]);
-    });
-    box.querySelector("[data-place-none]").onclick = () => {
-      box.innerHTML = "";
-      document.getElementById(prefix + "-lat").value = "";
-      document.getElementById(prefix + "-lon").value = "";
-      document.getElementById(prefix + "-area").focus();
-    };
-  } catch (e) {
-    if (seq !== _placeLookupSeq) return;
-    box.innerHTML = `<div class="place-status">Couldn't search just now. Type the address in yourself.</div>`;
+  const { results, errors } = await lookupPlaces(query);
+  if (seq !== _placeLookupSeq || !document.body.contains(box)) return; // superseded, or the form has closed
+  if (results.length === 0) {
+    box.innerHTML = errors.length === 2
+      ? `<div class="place-status">Couldn't reach the address search. Type the address in yourself.<br><span style="font-size:11px">${esc(errors.join(" · "))}</span></div>`
+      : `<div class="place-status">Nothing found for that name. Try adding the village, or type the address in yourself.</div>`;
+    return;
   }
+  box.innerHTML = results.map((r, i) => `
+    <button type="button" class="place-option" data-place-index="${i}">
+      <span class="place-option-name">${esc(r.name)}${r.miles < 60 ? ` <span class="place-miles">${Math.max(1, Math.round(r.miles))} mi</span>` : ""}</span>
+      <span class="place-option-label">${esc(r.label)}</span>
+    </button>`).join("") +
+    `<button type="button" class="place-option place-option-none" data-place-none="1">None of these, I'll type it</button>`;
+  box.querySelectorAll("[data-place-index]").forEach((btn) => {
+    btn.onclick = () => choosePlace(prefix, results[Number(btn.dataset.placeIndex)]);
+  });
+  box.querySelector("[data-place-none]").onclick = () => {
+    box.innerHTML = "";
+    document.getElementById(prefix + "-lat").value = "";
+    document.getElementById(prefix + "-lon").value = "";
+    document.getElementById(prefix + "-area").focus();
+  };
 }
 
 function choosePlace(prefix, place) {
@@ -1490,6 +2409,12 @@ function bindEvents() {
     input.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); input.blur(); } };
   });
 
+  const photoInput = document.getElementById("photo-input");
+  if (photoInput) photoInput.onchange = () => { uploadPhoto(photoInput.dataset.pubId, photoInput.files[0]); };
+
+  const yearSel = document.getElementById("review-year");
+  if (yearSel) yearSel.onchange = () => { state.reviewYear = yearSel.value; render(); };
+
   document.querySelectorAll("[data-action]").forEach((btn) => {
     btn.onclick = (e) => {
       const action = btn.dataset.action;
@@ -1560,15 +2485,36 @@ function bindEvents() {
       if (action === "export") openModal("export");
       if (action === "close-modal") closeModal();
       
-      if (action === "view-pub") setView("pub-detail", btn.dataset.pubId);
+      if (action === "view-pub") { setView("pub-detail", btn.dataset.pubId); return; }
+      if (action === "vote-pub") { voteOn(btn.dataset.pubId); return; }
+      if (action === "reveal-pub") { showReveal(btn.dataset.pubId); render(); return; }
+      if (action === "toggle-fancy") {
+        const id = btn.dataset.pubId;
+        const on = state.pubs[id] && state.pubs[id].fancy && state.pubs[id].fancy[state.currentUser];
+        db.ref("pubs/" + id + "/fancy/" + state.currentUser).set(on ? null : true);
+        return;
+      }
+      if (action === "share-verdict") {
+        const id = btn.dataset.pubId;
+        if (state.pubs[id]) shareText(verdictText({ id, ...state.pubs[id] }));
+        return;
+      }
+      if (action === "open-photo") { state.lightbox = btn.dataset.member; render(); return; }
+      if (action === "close-lightbox") { state.lightbox = null; render(); return; }
+      if (action === "remove-photo") {
+        db.ref("photos/" + btn.dataset.pubId + "/" + state.currentUser).remove().catch(() => toast("Couldn't remove the photo"));
+        return;
+      }
+      if (action === "write-roundup") { writeRoundup(btn.dataset.year, btn); return; }
       if (action === "back") { setView("leaderboard"); return; }
       if (action === "revisit-pub") {
         e.stopPropagation();
         const orig = state.pubs[btn.dataset.pubId];
-        if (orig && confirm(`Revisit ${orig.name}? This will create a new upcoming entry.`)) {
+        if (orig && confirm(`Go back to ${orig.name}? This adds it to Candidates for a return visit.`)) {
           const id = db.ref("pubs").push().key;
-          db.ref("pubs/" + id).set({ name: orig.name, area: orig.area || "", date: "", time: "", chosenBy: "" });
+          db.ref("pubs/" + id).set({ name: orig.name, area: orig.area || "", lat: orig.lat || "", lon: orig.lon || "", date: "", time: "", chosenBy: "" });
           setView("leaderboard");
+          toast("Added to Candidates");
         }
         return;
       }
