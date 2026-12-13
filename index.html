@@ -343,6 +343,8 @@
     .pub-facts { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 10px; font-size: 13px; color: var(--text-muted); }
     .pub-facts b { font-weight: 600; }
     .pub-quip { margin-top: 10px; font-size: 13px; color: var(--text-muted); font-style: italic; line-height: 1.4; }
+    .asterisk { color: var(--danger); font-size: 0.7em; vertical-align: top; margin-left: 1px; }
+    .caveat-line { margin-top: 8px; font-size: 13px; color: var(--danger); line-height: 1.4; }
     .pub-card.sealed { border-style: dashed; }
     .champ-strip { display: flex; gap: 8px; overflow-x: auto; margin: 0 -16px 16px; padding: 0 16px 4px; scrollbar-width: none; }
     .champ-strip::-webkit-scrollbar { display: none; }
@@ -525,7 +527,7 @@ if (state.currentUser && !MEMBERS.includes(state.currentUser)) {
 }
 
 // Shown in Settings and in the search details, to confirm which version is running
-const BUILD = "13 Dec 2026, build 8";
+const BUILD = "13 Dec 2026, build 9";
 
 // ---- Diagnostics ----
 // Searches and problems from every member's phone are written to logs/ so the
@@ -987,6 +989,24 @@ function listNames(names) {
   return names.slice(0, -1).join(", ") + " and " + names[names.length - 1];
 }
 
+// ---- The asterisk ----
+// A Sunday lunch stands or falls on the meat. A pub that scores well overall
+// (or sits in the top three) while averaging under 3 for the roast or for the
+// portion of meat keeps its score and place, but carries an asterisk saying so.
+const MEAT_KEYS = ["roast_quality", "hero_quantity"];
+const MEAT_POOR_BELOW = 3;
+const GOOD_SCORE_FROM = 3.5;
+function meatCaveat(pub) {
+  const avg = getPubAverage(pub.id);
+  if (!avg) return null;
+  const r = rankOf(pub);
+  if (avg < GOOD_SCORE_FROM && !(r && r.rank <= 3)) return null;
+  const weak = MEAT_KEYS.map((k) => ({ cat: CATEGORIES.find((c) => c.key === k), v: getCatAverage(pub.id, k) }))
+    .filter((x) => x.v && x.v < MEAT_POOR_BELOW);
+  if (weak.length === 0) return null;
+  return { weak, text: weak.map((x) => `${x.cat.short.toLowerCase()} only ${x.v.toFixed(1)}`).join(", ") };
+}
+
 // Strongest and weakest ranked category for a pub (null when there is nothing to compare)
 function bestAndWorst(pubId) {
   const vals = RANKED.map((c) => ({ cat: c, v: getCatAverage(pubId, c.key) })).filter((x) => x.v);
@@ -1107,8 +1127,10 @@ function verdictText(pub) {
   const avg = getPubAverage(pub.id);
   const r = rankOf(pub);
   const bw = bestAndWorst(pub.id);
-  let text = `🍽️ ${pub.name}: ${avg ? avg.toFixed(1) + "/5" : "unrated"}`;
+  const caveat = meatCaveat(pub);
+  let text = `🍽️ ${pub.name}: ${avg ? avg.toFixed(1) + "/5" + (caveat ? "*" : "") : "unrated"}`;
   if (r) text += ` (${ordinal(r.rank)} of ${r.of})`;
+  if (caveat) text += `\n* but ${caveat.text}`;
   if (pub.chosenBy) text += `\nChosen by ${pub.chosenBy}`;
   if (bw) text += `\nBest: ${bw.best.cat.emoji} ${bw.best.cat.short} ${bw.best.v.toFixed(1)} · Weakest: ${bw.worst.cat.emoji} ${bw.worst.cat.short} ${bw.worst.v.toFixed(1)}`;
   if (summaries[pub.id]) text += `\n"${summaries[pub.id]}"`;
@@ -1174,6 +1196,7 @@ function showReveal(pubId) {
       <div class="reveal-rank" id="reveal-rank" style="visibility:hidden">
         ${r ? `${r.rank <= 3 ? ["🥇", "🥈", "🥉"][r.rank - 1] + " " : ""}${ordinal(r.rank)} of ${r.of} on the board` : `Provisional: fewer than ${MIN_RATERS} raters`}
       </div>
+      ${meatCaveat(pub) ? `<div class="caveat-line reveal-chip" style="border:none;background:none;animation-delay:2.7s;margin-top:8px">* but ${esc(meatCaveat(pub).text)}</div>` : ""}
       <div class="reveal-marks">
         ${marks.map((x, i) => `<span class="reveal-chip" style="animation-delay:${2.9 + i * 0.35}s">${esc(x.m)} <b class="${scoreColor(x.v)}">${x.v.toFixed(1)}</b></span>`).join("")}
       </div>
@@ -1541,6 +1564,7 @@ function renderRankCard(pub, medal) {
   const prev = previousVisit(pub);
   const prevAvg = prev ? getPubAverage(prev.id) : null;
   const visitNo = visitsOf(pub).findIndex((p) => p.id === pub.id) + 1;
+  const caveat = meatCaveat(pub);
   return `
     <button class="pub-card" data-action="view-pub" data-pub-id="${pub.id}">
       <div class="pub-card-top" style="margin-bottom:0">
@@ -1552,7 +1576,7 @@ function renderRankCard(pub, medal) {
           <div class="pub-meta">${pubMeta(pub)}</div>
         </div>
         <div style="text-align:right;flex-shrink:0;padding-left:10px">
-          ${pub.avg ? `<div class="serif pub-score">${pub.avg.toFixed(1)}</div>` : '<span style="color:var(--text-dim);font-size:13px">Unrated</span>'}
+          ${pub.avg ? `<div class="serif pub-score">${pub.avg.toFixed(1)}${caveat ? '<span class="asterisk">*</span>' : ""}</div>` : '<span style="color:var(--text-dim);font-size:13px">Unrated</span>'}
           <div class="pub-raters">${pub.raterCount} ${pub.raterCount === 1 ? "rater" : "raters"}</div>
         </div>
       </div>
@@ -1560,6 +1584,7 @@ function renderRankCard(pub, medal) {
         ${bw ? `<span>Best ${bw.best.cat.emoji} <b class="${scoreColor(bw.best.v)}">${bw.best.v.toFixed(1)}</b></span><span>Weakest ${bw.worst.cat.emoji} <b class="${scoreColor(bw.worst.v)}">${bw.worst.v.toFixed(1)}</b></span>` : ""}
         ${prev ? `<span>Visit ${visitNo}${prevAvg ? ` · last time ${prevAvg.toFixed(1)}` : ""}</span>` : ""}
       </div>` : ""}
+      ${caveat ? `<div class="caveat-line">* Good score, but ${esc(caveat.text)}</div>` : ""}
       ${summaries[pub.id] ? `<div class="pub-quip">"${esc(summaries[pub.id])}"</div>` : ""}
     </button>`;
 }
@@ -1784,9 +1809,10 @@ function renderPubDetail() {
     const chat = getCatAverage(pub.id, "chat_quality");
     html += `<div style="margin-top:20px">
       <div style="display:flex;align-items:baseline;gap:8px;margin-bottom:16px;flex-wrap:wrap">
-        <span class="serif detail-avg">${avg.toFixed(1)}</span>
+        <span class="serif detail-avg">${avg.toFixed(1)}${meatCaveat(pub) ? '<span class="asterisk">*</span>' : ""}</span>
         <span style="color:var(--text-muted);font-size:14px">/ 5 · ${r ? `${ordinal(r.rank)} of ${r.of}` : `provisional (${raters.length} ${raters.length === 1 ? "rater" : "raters"})`}</span>
       </div>
+      ${meatCaveat(pub) ? `<div class="caveat-line" style="margin:-6px 0 14px">* A good score overall, but ${esc(meatCaveat(pub).text)}. The meat is the point of a Sunday lunch.</div>` : ""}
       <div style="display:flex;flex-direction:column;gap:10px">
         ${RANKED.map((cat) => {
           const v = getCatAverage(pub.id, cat.key);
@@ -2013,6 +2039,7 @@ function clubRecords() {
     lines.push(`${p.name}${p.area ? " (" + p.area + ")" : ""}, ${p.date ? formatDate(p.date) : "undated"}${p.chosenBy ? ", chosen by " + p.chosenBy : ""}. Overall ${avg ? avg.toFixed(1) : "unrated"}${r ? `, ranked ${r.rank} of ${r.of}` : ""}.`);
     const cats = CATEGORIES.map((c) => { const v = getCatAverage(p.id, c.key); return v ? `${c.short} ${v.toFixed(1)}` : null; }).filter(Boolean);
     if (cats.length) lines.push(`  Averages: ${cats.join(", ")}`);
+    if (meatCaveat(p)) lines.push(`  Asterisk: scored well overall but ${meatCaveat(p).text}`);
     lines.push(`  Attended: ${attendeesOf(p.id).join(", ") || "not recorded"}`);
     MEMBERS.forEach((m) => {
       const ms = state.scores[p.id + ":" + m];
