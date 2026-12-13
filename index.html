@@ -380,6 +380,10 @@
     .lightbox img { max-width: 100%; max-height: 86vh; border-radius: 10px; margin: auto; display: block; }
 
     /* ---- Members ---- */
+    .scope-row { display: flex; gap: 8px; overflow-x: auto; margin-bottom: 8px; scrollbar-width: none; }
+    .scope-row::-webkit-scrollbar { display: none; }
+    .scope-chip { flex: 0 0 auto; background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 7px 16px; color: var(--text-muted); font-size: 14px; }
+    .scope-chip.on { background: var(--accent-glow); border-color: var(--accent); color: var(--accent); font-weight: 600; }
     .award-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 20px; }
     .award-card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 14px; text-align: left; }
     .award-emoji { font-size: 26px; line-height: 1; }
@@ -507,6 +511,7 @@ let state = {
   lightbox: null,   // member whose photo is open full-screen
   reviewYear: null, // year picked in the year review
   sayKey: null,     // award whose line is being edited
+  membersYear: "all", // Members page scope: "all" or a year
   askQ: "", askA: "", // last question put to "Ask the club" and its answer
 };
 
@@ -520,7 +525,7 @@ if (state.currentUser && !MEMBERS.includes(state.currentUser)) {
 }
 
 // Shown in Settings and in the search details, to confirm which version is running
-const BUILD = "13 Dec 2026, build 7";
+const BUILD = "13 Dec 2026, build 8";
 
 // ---- Diagnostics ----
 // Searches and problems from every member's phone are written to logs/ so the
@@ -2096,13 +2101,23 @@ function yearReview(year) {
 }
 
 function renderMembers() {
-  const all = revealedPubs();
+  const everything = revealedPubs();
   let html = '<div style="padding-top:20px">';
   html += `<h2 class="serif section-h" style="font-size:24px">🏅 Members</h2>`;
 
-  if (all.filter((p) => getPubAverage(p.id)).length === 0) {
+  if (everything.filter((p) => getPubAverage(p.id)).length === 0) {
     return html + `<p style="color:var(--text-muted);font-size:14px">The league starts once the first scores are revealed.</p></div>`;
   }
+
+  // Scope: every lunch on record, or one year. Everything on the page follows it.
+  const years = yearsWithVisits();
+  const scope = years.includes(state.membersYear) ? state.membersYear : "all";
+  const all = scope === "all" ? everything : everything.filter((p) => p.date && p.date.startsWith(scope));
+  const scopeLabel = scope === "all" ? "All time" : scope;
+  if (years.length > 0) {
+    html += `<div class="scope-row">${["all", ...years].map((y) => `<button class="scope-chip ${y === scope ? "on" : ""}" data-action="members-year" data-year="${y}">${y === "all" ? "All time" : y}</button>`).join("")}</div>`;
+  }
+  html += `<p class="section-sub">${scope === "all" ? `Across all ${all.length} lunches on record.` : `From the ${all.length} ${all.length === 1 ? "lunch" : "lunches"} in ${scope} only.`}</p>`;
 
   const stats = memberStats(all);
   const awards = awardsFor(stats, all);
@@ -2113,13 +2128,15 @@ function renderMembers() {
       const mine = a.name === state.currentUser && !saysBlocked;
       return `<div class="award-card">
         <div class="award-emoji">${a.emoji}</div>
-        <div class="award-title">${a.title}</div>
+        <div class="award-title">${a.title} · ${scopeLabel}</div>
         <div class="award-name serif">${esc(a.name)}</div>
         <div class="award-detail">${esc(a.detail)}</div>
         ${line ? `<div class="award-say">"${esc(line)}"</div>` : ""}
         ${mine ? `<button class="link-btn" data-action="edit-say" data-key="${a.key}" style="color:var(--accent);margin-top:6px">✍️ ${line ? "Change your line" : a.key === "chooser" || a.key === "present" ? "Brag about it" : "Justify yourself"}</button>` : ""}
       </div>`;
     }).join("")}</div>`;
+  } else {
+    html += `<p style="color:var(--text-muted);font-size:14px;margin-bottom:20px">Not enough lunches in ${scopeLabel === "All time" ? "the records" : scopeLabel} to hand out awards yet.</p>`;
   }
 
   // Chooser league
@@ -2127,7 +2144,7 @@ function renderMembers() {
   const noPicks = stats.filter((s) => s.picks === 0).map((s) => s.name);
   html += `<div class="detail-card">
     <h3 class="serif card-h" style="margin-bottom:4px">🎯 The Chooser League</h3>
-    <p class="section-sub">How the pubs each person picked have scored.</p>
+    <p class="section-sub">How the pubs each person picked have scored. ${scopeLabel}.</p>
     ${choosers.map((s, i) => `<div class="league-row">
       <span class="league-pos">${i + 1}</span>
       <span class="league-name">${esc(s.name)}</span>
@@ -2141,7 +2158,7 @@ function renderMembers() {
   const scorers = stats.filter((s) => s.rated > 0).sort((a, b) => a.avgGiven - b.avgGiven);
   html += `<div class="detail-card">
     <h3 class="serif card-h" style="margin-bottom:4px">🧐 Who Marks Hardest</h3>
-    <p class="section-sub">Average mark each person gives, toughest first.</p>
+    <p class="section-sub">Average mark each person gives, toughest first. ${scopeLabel}.</p>
     ${scorers.map((s) => `<div class="league-row">
       <span class="league-name">${esc(s.name)}</span>
       <span class="league-note">${s.rated} rated</span>
@@ -2154,7 +2171,8 @@ function renderMembers() {
   const att = [...stats].sort((a, b) => b.attended - a.attended);
   if (att[0] && att[0].visits > 0) {
     html += `<div class="detail-card">
-      <h3 class="serif card-h" style="margin-bottom:12px">🪑 Attendance</h3>
+      <h3 class="serif card-h" style="margin-bottom:4px">🪑 Attendance</h3>
+      <p class="section-sub">${scopeLabel}.</p>
       ${att.map((s) => `<div class="league-row">
         <span class="league-name">${esc(s.name)}</span>
         <div class="league-bar"><div style="width:${(s.attended / s.visits) * 100}%"></div></div>
@@ -2189,7 +2207,7 @@ function renderYearReview() {
       ${yr.worst ? `<button class="scored-btn" data-action="view-pub" data-pub-id="${yr.worst.id}">
         <span style="text-align:left"><span style="font-size:12px;color:var(--text-dim)">🥄 Wooden spoon</span><br><span style="color:var(--text);font-size:15px">${esc(yr.worst.name)}</span></span>
         <span style="color:var(--danger);font-weight:700" class="serif">${yr.worst.avg.toFixed(1)}</span></button>` : ""}
-      ${yrAwards.length ? `<div class="pub-facts" style="margin-top:10px">${yrAwards.map((a) => `<span>${a.emoji} ${a.title}: <b style="color:var(--text)">${esc(a.name)}</b></span>`).join("")}</div>` : ""}
+      ${yrAwards.length ? `<div class="pub-facts" style="margin-top:10px"><span style="color:var(--text-dim)">${year} only:</span>${yrAwards.map((a) => `<span>${a.emoji} ${a.title}: <b style="color:var(--text)">${esc(a.name)}</b></span>`).join("")}</div>` : ""}
       ${roundup ? `<div class="roundup">${esc(roundup)}</div>` : ""}
       ${yr.rated.length >= 2 && (!roundup || adminPowers) ? `<button class="btn-secondary" data-action="write-roundup" data-year="${year}" style="margin-top:12px;font-size:13px;border-color:var(--accent-dim);color:var(--accent)">✍️ ${roundup ? "Rewrite" : "Write"} the ${year} round-up</button>` : ""}
       ${_roundupIssue ? `<div class="issue-note">Couldn't write the round-up just now.${adminView() ? "<br>" + esc(_roundupIssue) : " Nick can see why in Settings."}</div>` : ""}
@@ -2794,6 +2812,7 @@ function bindEvents() {
         askClub(action === "ask-example" ? btn.dataset.q : document.getElementById("ask-input").value);
         return;
       }
+      if (action === "members-year") { state.membersYear = btn.dataset.year; render(); return; }
       if (action === "edit-say") { state.sayKey = btn.dataset.key; openModal("say"); return; }
       if (action === "save-say" || action === "clear-say") {
         const text = action === "clear-say" ? "" : document.getElementById("say-input").value.trim();
