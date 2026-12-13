@@ -395,6 +395,14 @@
     .league-bar { flex: 1; height: 6px; background: var(--surface); border-radius: 3px; overflow: hidden; }
     .league-bar div { height: 100%; background: var(--accent-dim); border-radius: 3px; }
     .league-val { color: var(--accent); font-size: 17px; font-weight: 700; min-width: 34px; text-align: right; }
+    .ask-bar {
+      display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; margin: 0 0 24px;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 24px; padding: 12px 16px;
+      color: var(--text-dim); font-size: 14px;
+    }
+    .ask-chip { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 6px 12px; color: var(--text-muted); font-size: 12px; }
+    .ask-answer { margin-top: 16px; padding: 14px; background: var(--surface); border-left: 3px solid var(--accent); border-radius: 8px; font-size: 15px; line-height: 1.55; color: var(--text); white-space: pre-line; }
+    .ask-answer.thinking { color: var(--text-dim); font-style: italic; border-left-color: var(--border); animation: votePulse 1.4s ease-in-out infinite; }
     .issue-note { margin-top: 10px; padding: 10px; border: 1px solid var(--danger); border-radius: 8px; font-size: 12px; line-height: 1.45; color: var(--text-muted); word-break: break-word; }
     .roundup { margin-top: 14px; padding: 14px; background: var(--surface); border-radius: 10px; font-size: 14px; line-height: 1.55; color: var(--text); font-style: italic; white-space: pre-line; }
 
@@ -499,6 +507,7 @@ let state = {
   lightbox: null,   // member whose photo is open full-screen
   reviewYear: null, // year picked in the year review
   sayKey: null,     // award whose line is being edited
+  askQ: "", askA: "", // last question put to "Ask the club" and its answer
 };
 
 // If URL had a valid user, save it
@@ -511,7 +520,33 @@ if (state.currentUser && !MEMBERS.includes(state.currentUser)) {
 }
 
 // Shown in Settings and in the search details, to confirm which version is running
-const BUILD = "13 Dec 2026, build 5";
+const BUILD = "13 Dec 2026, build 7";
+
+// ---- Diagnostics ----
+// Searches and problems from every member's phone are written to logs/ so the
+// admin can read them in Settings. Nothing here is shown to other members.
+function writeLog(kind, text) {
+  try {
+    db.ref("logs").push().set({
+      who: state.currentUser || "?", when: Date.now(), kind, build: BUILD,
+      text: String(text).slice(0, 3000),
+    }).catch(() => {});
+  } catch (e) {}
+}
+function adminView() { return isAdmin && state.currentUser === "Nick"; }
+let _logs = null, _logsNote = "";
+function loadLogs() {
+  _logsNote = "Loading…";
+  db.ref("logs").limitToLast(40).once("value").then((snap) => {
+    const v = snap.val() || {};
+    _logs = Object.entries(v).map(([id, e]) => ({ id, ...e })).sort((a, b) => (b.when || 0) - (a.when || 0));
+    _logsNote = _logs.length ? "" : "Nothing logged yet.";
+    if (state.view === "settings") dataRender();
+  }).catch(() => {
+    _logs = []; _logsNote = "Can't read the log. The database needs a rule for the logs path.";
+    if (state.view === "settings") dataRender();
+  });
+}
 
 // Redraw after a background data change. An open form is left alone, because a
 // redraw rebuilds it and would discard whatever is typed or being searched; the
@@ -716,6 +751,7 @@ async function askSummariser(payload) {
 }
 function summaryFailed(reason) {
   _lastSummaryIssue = `${new Date().toLocaleTimeString("en-GB")} · ${reason}`;
+  writeLog("summary", reason);
   console.error("[SLC summary] " + reason);
   return { ok: false, reason };
 }
@@ -1198,6 +1234,7 @@ async function uploadPhoto(pubId, file) {
     toast("Photo added");
   } catch (e) {
     if (String(e && e.code || e).toLowerCase().includes("permission")) { photosBlocked = true; render(); }
+    writeLog("photo", "Couldn't save a photo: " + (e && e.message ? e.message : e));
     toast("Couldn't save the photo");
   }
 }
@@ -1652,6 +1689,10 @@ function renderLeaderboard() {
     html += '<div style="margin-bottom:28px"></div>';
   }
 
+  if (revealedPubs().length > 0) {
+    html += `<button class="ask-bar" data-action="open-ask"><span>🔎</span><span>Ask anything. Which had the best pork?</span></button>`;
+  }
+
   html += `<h2 class="serif section-h" style="font-size:24px">🏆 Pub Rankings</h2>`;
 
   const champs = categoryChampions();
@@ -1954,6 +1995,64 @@ function renderMyScores() {
   return html;
 }
 
+// ---- Ask the club ----
+// Free-text questions ("which had the best pork?") answered by the model from the
+// club's own records. Only revealed visits are sent, so sealed marks never leak.
+function clubRecords() {
+  const lines = [];
+  const visits = revealedPubs().sort((a, b) => visitTime(a) - visitTime(b));
+  lines.push(`VISITS (${visits.length})`);
+  visits.forEach((p) => {
+    const avg = getPubAverage(p.id), r = rankOf(p);
+    lines.push("");
+    lines.push(`${p.name}${p.area ? " (" + p.area + ")" : ""}, ${p.date ? formatDate(p.date) : "undated"}${p.chosenBy ? ", chosen by " + p.chosenBy : ""}. Overall ${avg ? avg.toFixed(1) : "unrated"}${r ? `, ranked ${r.rank} of ${r.of}` : ""}.`);
+    const cats = CATEGORIES.map((c) => { const v = getCatAverage(p.id, c.key); return v ? `${c.short} ${v.toFixed(1)}` : null; }).filter(Boolean);
+    if (cats.length) lines.push(`  Averages: ${cats.join(", ")}`);
+    lines.push(`  Attended: ${attendeesOf(p.id).join(", ") || "not recorded"}`);
+    MEMBERS.forEach((m) => {
+      const ms = state.scores[p.id + ":" + m];
+      if (!ms) return;
+      const marks = CATEGORIES.map((c) => (ms[c.key] ? `${c.short} ${ms[c.key]}` : null)).filter(Boolean).join(", ");
+      lines.push(`  ${m}: ${marks}${ms._comment ? `. Notes: "${ms._comment}"` : ""}`);
+    });
+    if (summaries[p.id]) lines.push(`  Verdict written at the time: "${summaries[p.id]}"`);
+  });
+  const upcoming = pubList().filter((p) => isUpcoming(p) && !isScoringOpen(p));
+  if (upcoming.length) {
+    lines.push("", "BOOKED");
+    upcoming.forEach((p) => lines.push(`${p.name}${p.area ? " (" + p.area + ")" : ""}, ${formatDate(p.date)}${p.time ? " at " + formatTime(p.time) : ""}${p.chosenBy ? ", chosen by " + p.chosenBy : ""}. In: ${MEMBERS.filter((m) => state.attendance[p.id] && state.attendance[p.id][m]).join(", ") || "nobody yet"}`));
+  }
+  const cands = pubList().filter(isCandidate);
+  if (cands.length) {
+    lines.push("", "CANDIDATES (not yet visited)");
+    cands.forEach((p) => lines.push(`${p.name}${p.area ? " (" + p.area + ")" : ""}${p.chosenBy ? ", put forward by " + p.chosenBy : ""}. Fancied by: ${fancyVoters(p).join(", ") || "nobody yet"}`));
+  }
+  return lines.join("\n");
+}
+
+const ASK_EXAMPLES = ["Which had the best pork?", "Where should we go back to?", "Who is the toughest marker?"];
+let _askSeq = 0;
+async function askClub(question) {
+  question = (question || "").trim();
+  const out = document.getElementById("ask-answer"), input = document.getElementById("ask-input");
+  if (!out || question.length < 3) return;
+  if (input) input.value = question;
+  state.askQ = question; state.askA = "";
+  const seq = ++_askSeq;
+  out.className = "ask-answer thinking";
+  out.textContent = "Checking the records…";
+  const r = await askSummariser({
+    type: "ask", question, asker: state.currentUser, members: MEMBERS,
+    data: clubRecords(), style: summaryStyle || null,
+  });
+  if (seq !== _askSeq) return;
+  const answer = r.ok && r.data.answer ? r.data.answer : "";
+  state.askA = answer || "Couldn't get an answer just now. Try again in a minute.";
+  writeLog("ask", `Q: ${question}\nA: ${answer || "FAILED: " + (r.reason || "empty answer")}` + (r.ok && r.data.model ? `\nModel: ${r.data.model}` : ""));
+  const now = document.getElementById("ask-answer");
+  if (now) { now.className = "ask-answer"; now.textContent = state.askA; }
+}
+
 // ---- Members page ----
 function yearsWithVisits() {
   const years = [...new Set(revealedPubs().filter((p) => p.date).map((p) => p.date.slice(0, 4)))];
@@ -2093,7 +2192,7 @@ function renderYearReview() {
       ${yrAwards.length ? `<div class="pub-facts" style="margin-top:10px">${yrAwards.map((a) => `<span>${a.emoji} ${a.title}: <b style="color:var(--text)">${esc(a.name)}</b></span>`).join("")}</div>` : ""}
       ${roundup ? `<div class="roundup">${esc(roundup)}</div>` : ""}
       ${yr.rated.length >= 2 && (!roundup || adminPowers) ? `<button class="btn-secondary" data-action="write-roundup" data-year="${year}" style="margin-top:12px;font-size:13px;border-color:var(--accent-dim);color:var(--accent)">✍️ ${roundup ? "Rewrite" : "Write"} the ${year} round-up</button>` : ""}
-      ${_roundupIssue ? `<div class="issue-note">Couldn't write the round-up.<br>${esc(_roundupIssue)}</div>` : ""}
+      ${_roundupIssue ? `<div class="issue-note">Couldn't write the round-up just now.${adminView() ? "<br>" + esc(_roundupIssue) : " Nick can see why in Settings."}</div>` : ""}
     </div>`;
   }
 
@@ -2183,6 +2282,18 @@ function renderSettings() {
       </div>
 
       <div style="border-top:1px solid var(--border);padding-top:16px;margin-top:16px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:10px">
+          <div style="font-size:14px;font-weight:600;color:var(--text)">🩺 Diagnostics</div>
+          <span style="display:flex;gap:14px"><button class="link-btn" data-action="load-logs">${_logs === null ? "Show" : "Refresh"}</button>${_logs && _logs.length ? `<button class="link-btn" data-action="clear-logs">Clear</button>` : ""}</span>
+        </div>
+        <div style="font-size:12px;color:var(--text-dim);margin-bottom:8px">Everyone's pub searches and any problems, newest first. Only you can see this.</div>
+        ${_logsNote ? `<div style="font-size:12px;color:var(--text-muted)">${esc(_logsNote)}</div>` : ""}
+        ${(_logs || []).map((e) => `<details class="place-log" ${e.kind === "search" ? "" : "open"}>
+          <summary>${e.kind === "search" ? "🔍" : e.kind === "search-miss" ? "❓" : "⚠️"} ${esc(e.who || "?")} · ${e.when ? new Date(e.when).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : ""} · ${esc(e.kind || "")}${e.text ? " · " + esc(String(e.text).split("\n")[0].slice(0, 44)) : ""}</summary>
+          <pre>${esc(e.text || "")}</pre></details>`).join("")}
+      </div>
+
+      <div style="border-top:1px solid var(--border);padding-top:16px;margin-top:16px">
         <div style="font-size:14px;font-weight:600;color:var(--text);margin-bottom:10px">App Control</div>
         <button class="btn-danger" data-action="force-refresh" style="font-size:13px">↻ Force Refresh All Users</button>
       </div>
@@ -2232,16 +2343,19 @@ function uniqueParts(parts) {
   return out;
 }
 
-async function searchPhoton(query) {
-  const url = "https://photon.komoot.io/api/?" + new URLSearchParams({
-    q: query, lat: HOME.lat, lon: HOME.lon, limit: "15", lang: "en", bbox: "-8.7,49.8,1.8,60.9",
-  });
+// biased = lean towards home and keep to the UK. The plain form sends the bare
+// minimum, in case the service rejects one of the extra parameters.
+async function searchPhoton(query, biased) {
+  const url = "https://photon.komoot.io/api/?" + new URLSearchParams(biased
+    ? { q: query, lat: String(HOME.lat), lon: String(HOME.lon), limit: "15", lang: "en", bbox: "-8.7,49.8,1.8,60.9" }
+    : { q: query, limit: "15" });
   const res = await fetch(url);
   if (!res.ok) throw new Error("Photon " + res.status);
   const data = await res.json();
   return (data.features || []).map((f) => {
     const p = f.properties || {}, c = (f.geometry && f.geometry.coordinates) || [];
     if (!p.name || c.length < 2) return null;
+    if (p.countrycode && p.countrycode !== "GB") return null;
     const town = p.city || p.town || p.village;
     const local = p.locality || p.district;
     return {
@@ -2254,14 +2368,15 @@ async function searchPhoton(query) {
   }).filter(Boolean);
 }
 
-async function searchNominatim(query) {
+// wideOnly skips the local-area pass: one request, whole country.
+async function searchNominatim(query, wideOnly) {
   const base = { q: query, format: "jsonv2", addressdetails: "1", countrycodes: "gb", limit: "8" };
   const call = async (extra) => {
     const res = await fetch("https://nominatim.openstreetmap.org/search?" + new URLSearchParams({ ...base, ...extra }), { headers: { "Accept-Language": "en-GB" } });
     if (!res.ok) throw new Error("Nominatim " + res.status);
     return res.json();
   };
-  let rows = await call({ viewbox: `${HOME_BOX.left},${HOME_BOX.top},${HOME_BOX.right},${HOME_BOX.bottom}`, bounded: "1" });
+  let rows = wideOnly ? [] : await call({ viewbox: `${HOME_BOX.left},${HOME_BOX.top},${HOME_BOX.right},${HOME_BOX.bottom}`, bounded: "1" });
   if (rows.length < 3) rows = rows.concat(await call({}));
   return rows.map((r) => {
     const a = r.address || {};
@@ -2289,39 +2404,66 @@ function tidyPlaces(list) {
     .slice(0, 8);
 }
 
-// Runs each search service in turn and keeps a log of what happened, so a failed
-// search can be diagnosed from the phone. The log is shown under the results.
+// Runs each search service in turn and keeps a log of what happened. If nothing
+// matches, the name is probably misspelt, so the model is asked what was meant
+// and each suggestion is checked against the map.
 let _lastLookupLog = "";
-async function lookupPlaces(query) {
-  const log = [`Search: "${query}"`, `App: ${BUILD}`, `When: ${new Date().toLocaleString("en-GB")}`, `Online: ${navigator.onLine}`];
-  const attempts = [
-    ["Photon", () => searchPhoton(query)],
-    ["Nominatim", () => searchNominatim(query)],
-    ["Nominatim + pub", () => searchNominatim(query + " pub")],
-  ];
-  let failures = 0;
-  for (const [label, run] of attempts) {
+async function lookupPlaces(query, onStage) {
+  const log = [`Search: "${query}"`, `By: ${state.currentUser}`, `App: ${BUILD}`, `When: ${new Date().toLocaleString("en-GB")}`, `Online: ${navigator.onLine}`];
+  const timed = async (label, run) => {
     const t0 = performance.now();
     try {
       const raw = await run();
       const found = tidyPlaces(raw);
       log.push(`${label}: OK in ${Math.round(performance.now() - t0)}ms, ${raw.length} raw, ${found.length} kept`);
       found.slice(0, 8).forEach((r) => log.push(`   ${r.venue ? "venue" : "other"} · ${Math.round(r.miles)}mi · ${r.name} · ${r.label}`));
-      if (found.length > 0) { finishLog(log); return { results: found, failed: false }; }
+      return found;
     } catch (e) {
-      failures++;
       log.push(`${label}: FAILED in ${Math.round(performance.now() - t0)}ms: ${e && e.name ? e.name + ": " : ""}${e && e.message ? e.message : e}`);
+      return null;
     }
+  };
+  const done = (out) => {
+    _lastLookupLog = log.join("\n");
+    console.log("[SLC lookup]\n" + _lastLookupLog);
+    writeLog(out.results.length ? "search" : "search-miss", _lastLookupLog);
+    return out;
+  };
+
+  let anyWorked = false;
+  for (const [label, run] of [
+    ["Photon", () => searchPhoton(query, true)],
+    ["Photon (plain)", () => searchPhoton(query, false)],
+    ["Nominatim", () => searchNominatim(query)],
+    ["Nominatim + pub", () => searchNominatim(query + " pub")],
+  ]) {
+    const found = await timed(label, run);
+    if (found) anyWorked = true;
+    if (found && found.length > 0) return done({ results: found, failed: false, suggested: false });
   }
-  finishLog(log);
-  return { results: [], failed: failures === attempts.length };
-}
-function finishLog(log) {
-  _lastLookupLog = log.join("\n");
-  console.log("[SLC lookup]\n" + _lastLookupLog);
+
+  // Nothing matched as typed. Ask what was meant.
+  if (onStage) onStage("No match. Checking the spelling…");
+  const t0 = performance.now();
+  const r = await askSummariser({ type: "pubname", query });
+  const suggestions = r.ok ? (r.data.suggestions || []) : [];
+  log.push(r.ok
+    ? `Spelling check: ${r.data.model || "?"} in ${Math.round(performance.now() - t0)}ms suggested ${suggestions.map((x) => x.name + (x.place ? ", " + x.place : "")).join(" | ") || "nothing"}`
+    : `Spelling check: FAILED: ${r.reason}`);
+
+  const results = [];
+  for (const sug of suggestions.slice(0, 2)) {
+    const found = await timed(`Map check "${sug.name} ${sug.place}"`, () => searchNominatim(`${sug.name} ${sug.place}`.trim(), true));
+    const venues = (found || []).filter((x) => x.venue);
+    if (venues.length) results.push(...venues.slice(0, 2));
+    else results.push({ name: sug.name, label: (sug.place ? sug.place + " · " : "") + "not found on the map, so no pin", area: sug.place, lat: "", lon: "", venue: true, miles: 999 });
+  }
+  return done({ results: results.slice(0, 5), failed: !anyWorked && !r.ok, suggested: results.length > 0 });
 }
 function lookupDetailsHtml() {
-  return `<details class="place-log"><summary>Search details</summary>
+  // Admin only: other members just see the plain message
+  if (!adminView()) return "";
+  return `<details class="place-log"><summary>Search details (admin)</summary>
     <pre>${esc(_lastLookupLog)}</pre>
     <button type="button" class="link-btn" data-copy-log="1">Copy details</button></details>`;
 }
@@ -2345,18 +2487,20 @@ async function findPlaces(prefix) {
     return;
   }
   const seq = ++_placeLookupSeq;
-  box.innerHTML = `<div class="place-status">Searching around Farnham…</div>`;
-  const { results, failed } = await lookupPlaces(query);
+  const status = (msg) => { if (seq === _placeLookupSeq && document.body.contains(box)) box.innerHTML = `<div class="place-status">${esc(msg)}</div>`; };
+  status("Searching around Farnham…");
+  const { results, failed, suggested } = await lookupPlaces(query, status);
   if (seq !== _placeLookupSeq) return; // a newer search has started
-  if (!document.body.contains(box)) { console.log("[SLC lookup] form was redrawn before the results arrived"); return; }
+  if (!document.body.contains(box)) { writeLog("search-lost", `"${query}": the form was redrawn before the results arrived`); return; }
   if (results.length === 0) {
     box.innerHTML = (failed
       ? `<div class="place-status">Couldn't reach the address search. Type the address in yourself.</div>`
-      : `<div class="place-status">Nothing found for that name. Try adding the village, or type the address in yourself.</div>`) + lookupDetailsHtml();
+      : `<div class="place-status">Nothing found for that name. Check the spelling, add the village, or type the address in yourself.</div>`) + lookupDetailsHtml();
     bindLookupDetails(box);
     return;
   }
-  box.innerHTML = results.map((r, i) => `
+  box.innerHTML = (suggested ? `<div class="place-status" style="font-style:normal;color:var(--accent)">No exact match. Did you mean:</div>` : "") +
+    results.map((r, i) => `
     <button type="button" class="place-option" data-place-index="${i}">
       <span class="place-option-name">${esc(r.name)}${r.miles < 60 ? ` <span class="place-miles">${Math.max(1, Math.round(r.miles))} mi</span>` : ""}</span>
       <span class="place-option-label">${esc(r.label)}</span>
@@ -2376,7 +2520,9 @@ async function findPlaces(prefix) {
 }
 
 function choosePlace(prefix, place) {
-  document.getElementById(prefix + "-area").value = place.area || place.label;
+  // Take the map's spelling of the name too, so a typo doesn't end up on the board
+  if (place.venue && place.name) document.getElementById(prefix + "-name").value = place.name;
+  document.getElementById(prefix + "-area").value = place.area || (place.lat ? place.label : "");
   document.getElementById(prefix + "-lat").value = place.lat || "";
   document.getElementById(prefix + "-lon").value = place.lon || "";
   const box = document.getElementById(prefix + "-place-results");
@@ -2435,6 +2581,24 @@ function renderModal() {
             ? `<button class="btn-danger-confirm" data-action="confirm-delete-pub">Confirm Delete</button>`
             : `<button class="btn-danger" data-action="delete-pub">Delete</button>`}
         </div>
+      </div>
+    </div>`;
+  }
+
+  if (state.modal === "ask") {
+    return `<div class="modal-overlay" data-action="close-modal">
+      <div class="modal" onclick="event.stopPropagation()">
+        <h2 class="serif" style="margin-bottom:8px">🔎 Ask the club</h2>
+        <p class="section-sub">Ask anything about the lunches so far. Answers come from everyone's marks and notes.</p>
+        <div style="display:flex;gap:8px">
+          <input class="form-input" id="ask-input" maxlength="300" value="${esc(state.askQ || "")}" placeholder="Which had the best pork?" enterkeyhint="search" autocomplete="off">
+          <button class="btn-primary" data-action="ask-go" style="padding:12px 18px">Ask</button>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px">
+          ${ASK_EXAMPLES.map((q) => `<button class="ask-chip" data-action="ask-example" data-q="${esc(q)}">${esc(q)}</button>`).join("")}
+        </div>
+        <div id="ask-answer" class="ask-answer" ${state.askA ? "" : 'style="display:none"'}>${esc(state.askA || "")}</div>
+        <div style="margin-top:20px;text-align:right"><button class="btn-secondary" data-action="close-modal">Close</button></div>
       </div>
     </div>`;
   }
@@ -2518,6 +2682,16 @@ function bindEvents() {
   const photoInput = document.getElementById("photo-input");
   if (photoInput) photoInput.onchange = () => { uploadPhoto(photoInput.dataset.pubId, photoInput.files[0]); };
 
+  const askInput = document.getElementById("ask-input");
+  if (askInput) askInput.onkeydown = (e) => {
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    const el = document.getElementById("ask-answer");
+    if (el) el.style.display = "";
+    askInput.blur();
+    askClub(askInput.value);
+  };
+
   const yearSel = document.getElementById("review-year");
   if (yearSel) yearSel.onchange = () => { state.reviewYear = yearSel.value; render(); };
 
@@ -2577,6 +2751,11 @@ function bindEvents() {
         });
         return;
       }
+      if (action === "load-logs") { loadLogs(); render(); return; }
+      if (action === "clear-logs") {
+        if (confirm("Clear the diagnostics log?")) db.ref("logs").remove().then(() => { _logs = []; _logsNote = "Cleared."; render(); }).catch(() => toast("Couldn't clear the log"));
+        return;
+      }
       if (action === "force-refresh") {
         if (confirm("This will reload the app for all users. Continue?")) {
           db.ref("appVersion").set(Date.now());
@@ -2606,6 +2785,13 @@ function bindEvents() {
       if (action === "close-lightbox") { state.lightbox = null; render(); return; }
       if (action === "remove-photo") {
         db.ref("photos/" + btn.dataset.pubId + "/" + state.currentUser).remove().catch(() => toast("Couldn't remove the photo"));
+        return;
+      }
+      if (action === "open-ask") { openModal("ask"); const el = document.getElementById("ask-input"); if (el) el.focus(); return; }
+      if (action === "ask-go" || action === "ask-example") {
+        const el = document.getElementById("ask-answer");
+        if (el) el.style.display = "";
+        askClub(action === "ask-example" ? btn.dataset.q : document.getElementById("ask-input").value);
         return;
       }
       if (action === "edit-say") { state.sayKey = btn.dataset.key; openModal("say"); return; }

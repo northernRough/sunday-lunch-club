@@ -21,7 +21,9 @@ Reference the score. If the chooser picked a belter, give them credit. If it was
 // model is negligible. Models are tried best first. The last one is the model
 // this app used originally, so there is always a known-good fallback if the API
 // key cannot use the newer ones or they are too slow.
-const MODELS = ["claude-fable-5-2", "claude-opus-5-5", "claude-haiku-4-5-20251001"];
+const DEFAULT_MODELS = ["claude-fable-5-2", "claude-opus-5-5", "claude-haiku-4-5-20251001"];
+// Someone is waiting at a form for this one, so skip the slowest model
+const QUICK_MODELS = ["claude-opus-5-5", "claude-haiku-4-5-20251001"];
 
 // Responses are streamed, which gives the function Netlify's 60-second limit
 // for streamed responses. Stay well inside it.
@@ -62,7 +64,8 @@ async function callOnce(model, prompt, maxTokens, timeoutMs) {
 }
 
 // Returns { text, model, tried }. Throws an error carrying .tried when every model fails.
-async function callModel(prompt, maxTokens) {
+async function callModel(prompt, maxTokens, models) {
+  const MODELS = models || DEFAULT_MODELS;
   if (!process.env.ANTHROPIC_API_KEY) {
     const err = new Error("ANTHROPIC_API_KEY is not set in Netlify");
     err.tried = [];
@@ -138,6 +141,61 @@ Build excitement if lots are coming. Rib anyone who's not coming for what they'l
     return reply(async () => {
       const r = await callModel(prompt);
       return { summary: r.text, model: r.model, tried: r.tried };
+    });
+  }
+
+  // Pub name the map search could not match: suggest what was meant.
+  // The suggestions are only used as search terms and offered as "did you mean";
+  // the app checks each against the map before showing an address.
+  if (body.type === "pubname") {
+    const query = String(body.query || "").slice(0, 80);
+    if (query.length < 3) return Response.json({ suggestions: [] });
+    const prompt = `A member of a Sunday lunch club based near Farnham, Surrey typed a pub name into a map search and nothing matched. The club eats at pubs across Surrey, Hampshire and West Sussex. The name may be misspelt, mistyped or incomplete.
+
+They typed: "${query.replace(/"/g, "'")}"
+
+Which real pubs did they most likely mean? Give up to 3, most likely first, each with its village or town. Prefer pubs in the club's area. Only include pubs you are confident exist.
+
+Reply with JSON only, no other text: [{"name": "The Example Arms", "place": "Village"}]
+If you cannot think of a real pub it could be, reply with [].`;
+    return reply(async () => {
+      const r = await callModel(prompt, 200, QUICK_MODELS);
+      let suggestions = [];
+      const m = r.text.match(/\[[\s\S]*\]/);
+      if (m) {
+        try {
+          suggestions = JSON.parse(m[0])
+            .filter((x) => x && typeof x.name === "string" && x.name.trim())
+            .slice(0, 3)
+            .map((x) => ({ name: x.name.trim().slice(0, 80), place: typeof x.place === "string" ? x.place.trim().slice(0, 60) : "" }));
+        } catch {}
+      }
+      return { suggestions, model: r.model, tried: r.tried };
+    });
+  }
+
+  // Ask the club: answer a free-text question from the club's own records
+  if (body.type === "ask") {
+    const question = String(body.question || "").slice(0, 300);
+    const data = String(body.data || "").slice(0, 60000);
+    if (question.length < 3) return Response.json({ answer: "" });
+    const tone = body.style || DEFAULT_STYLE;
+    const prompt = `You answer questions for the Sunday Lunch Club: six mates (${(body.members || []).join(", ")}) who rate pubs for their Sunday lunches. ${body.asker ? body.asker + " is asking." : ""}
+
+Below are the club's complete records: every visit, each member's marks out of 5 by category, their written notes, who chose the pub and who attended. Chat Quality is about the company and does not count towards a pub's overall score.
+
+<records>
+${data}
+</records>
+
+Question: ${question}
+
+Answer from the records only. Name the pubs and quote members' own notes where they are the evidence (for a question such as which had the best pork, the notes matter more than the category marks). Give dates when comparing visits. If the records do not contain the answer, say so plainly and say what they do show that is closest. Do not invent anything.
+
+Keep it to 2 to 5 sentences, plain text with no headings or bullet points, British spelling. Tone: ${tone}, but accuracy comes first.`;
+    return reply(async () => {
+      const r = await callModel(prompt, 400);
+      return { answer: r.text, model: r.model, tried: r.tried };
     });
   }
 

@@ -15,7 +15,7 @@ A shared web app for 6 friends (Nick, Denise, Liz, Martin, Kerrie, Kevin) to rat
 - Project ID: `sunday-lunch-club`
 - Database URL: `https://sunday-lunch-club-default-rtdb.europe-west1.firebasedatabase.app`
 - Firebase compat SDK loaded via CDN (v10.8.0)
-- Security rules: open read/write on the app's own paths only (`pubs`, `scores`, `attendance`, `summaries`, `anticipation`, `summaryStyle`, `appVersion`, `photos`, `says`)
+- Security rules: open read/write on the app's own paths only (`pubs`, `scores`, `attendance`, `summaries`, `anticipation`, `summaryStyle`, `appVersion`, `photos`, `says`, `logs`)
 - No authentication
 
 ## Database structure
@@ -46,6 +46,7 @@ summaries/{pubId}: string                 AI verdict on a visited pub
 summaries/_year_{year}: string            AI round-up of a year
 photos/{pubId}/{memberName}: string       plate photo as a JPEG data URL (needs its own rule)
 says/{awardKey}/{memberName}: string      award holder's own line (needs its own rule)
+logs/{pushId}: {who, when, kind, build, text}   diagnostics, admin view only (needs its own rule)
 anticipation/{pubId}: string              AI hype line for a booked pub
 summaryStyle: string                      tone override for the AI text
 appVersion: any                           changing it reloads every open client
@@ -85,10 +86,13 @@ Nick, Denise, Liz, Martin, Kerrie, Kevin
 - **Members page:** About people only. Awards (best chooser, harshest critic, soft touch, ever-present, contrarian), the chooser league, who marks hardest, attendance. Built from revealed visits only, so sealed marks never leak. Each award holder can add one line to brag or justify themselves (`says/{awardKey}/{member}`, **needs a database rule for `says`**); the line shows on the award card and feeds the yearly round-up.
 - **Pub honours (Pubs page):** the strip above the rankings shows the winner of each category plus the most divisive pub. "The Year in Lunches" sits under the rankings: Pub of the Year, wooden spoon and an AI round-up stored at `summaries/_year_<year>`.
 - **Photos:** One plate photo per person per visit, shrunk in the browser to about 1100px JPEG and stored as a data URL at `photos/{pubId}/{member}`. Loaded only for the pub being viewed. **Needs a database rule for the `photos` path**; without it the pub page says photos are not switched on.
-- **Address lookup:** In the add and edit forms, entering a pub name lists matching addresses (also on the "Find address" button). It runs in the browser against Photon, then Nominatim as a fallback (both free OpenStreetMap services, no key), biased to the area around Farnham, pubs and restaurants first. Picking one fills the area field and stores `lat`/`lon` for Directions. The field stays editable for manual entry. A "Search details" section under the results holds a log of the search (what each service returned, timings, errors) for diagnosing failures from a phone; it is also written to the console as `[SLC lookup]`.
+- **Address lookup:** In the add and edit forms, entering a pub name lists matching addresses (also on the "Find address" button). It runs in the browser against Photon, then Nominatim as a fallback (both free OpenStreetMap services, no key), biased to the area around Farnham, pubs and restaurants first. Picking one fills the area field and stores `lat`/`lon` for Directions. The field stays editable for manual entry. Photon often fails to load on iPhone ("Load failed"), so in practice Nominatim does the work and it only matches exact words; the spelling check below covers typos.
 - **AI text:** `/api/summarise` writes visit verdicts, pre-visit hype lines and the yearly round-up. It tries `claude-fable-5-2`, then `claude-opus-5-5`, then `claude-haiku-4-5-20251001` (the original, known-good model). Replies are streamed so the function gets Netlify's 60-second limit, and every reply carries `model` and `tried` so failures can be diagnosed. The client goes through `askSummariser`, which never throws and returns a readable reason; failures show under the round-up button and in Settings. A verdict is written when scores are revealed and rewritten when a later vote comes in.
 - **Auto-update:** The app checks that it matches the deployed version: 3 seconds after opening, each time it returns to the foreground, and every 5 minutes. It fetches a fresh copy of the page and compares its code and styles with what is running; if they differ it reloads. It waits if a form is open, and reloads at most once per version. "Force Refresh All Users" in Settings is the manual override. **If the app is ever split into separate JS/CSS files, this check must hash those files instead.**
 - **Admin mode:** Nick only, switched on in Settings. Edit or delete any pub, remove a member's scores, switch to any member.
+- **Ask the club:** A search bar above the rankings opens a box for free-text questions ("which had the best pork?"). The app sends the club's records as text (`clubRecords`: every revealed visit with each member's marks and notes, plus bookings and candidates) to `/api/summarise` type `ask`, and shows the answer. Sealed visits are never sent.
+- **Spelling check:** When the address lookup finds nothing, `/api/summarise` type `pubname` asks the model which real pub was meant; each suggestion is checked against the map and offered as "Did you mean". Picking a result also corrects the pub name in the form.
+- **Diagnostics (admin only):** Every pub search, question asked and failure on any member's phone is written to `logs/` (**needs a database rule**). Admin Settings lists the latest 40. "Search details" under the address results shows only in admin mode.
 - **Export/Import:** CSV export (copy to clipboard) and import (paste CSV, merges by pub name + date).
 - **Real-time sync:** Firebase listeners update the UI live when anyone changes data. Listeners call `dataRender()`, which holds the redraw while a form is open, because `render()` rebuilds the whole page including the form.
 - **Build stamp:** `BUILD` in `index.html` is shown at the foot of Settings and in the search log. Bump it with each deploy.
