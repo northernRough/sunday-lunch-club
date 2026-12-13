@@ -395,6 +395,7 @@
     .league-bar { flex: 1; height: 6px; background: var(--surface); border-radius: 3px; overflow: hidden; }
     .league-bar div { height: 100%; background: var(--accent-dim); border-radius: 3px; }
     .league-val { color: var(--accent); font-size: 17px; font-weight: 700; min-width: 34px; text-align: right; }
+    .issue-note { margin-top: 10px; padding: 10px; border: 1px solid var(--danger); border-radius: 8px; font-size: 12px; line-height: 1.45; color: var(--text-muted); word-break: break-word; }
     .roundup { margin-top: 14px; padding: 14px; background: var(--surface); border-radius: 10px; font-size: 14px; line-height: 1.55; color: var(--text); font-style: italic; white-space: pre-line; }
 
     /* ---- The reveal ---- */
@@ -510,7 +511,7 @@ if (state.currentUser && !MEMBERS.includes(state.currentUser)) {
 }
 
 // Shown in Settings and in the search details, to confirm which version is running
-const BUILD = "13 Dec 2026, build 4";
+const BUILD = "13 Dec 2026, build 5";
 
 // Redraw after a background data change. An open form is left alone, because a
 // redraw rebuilds it and would discard whatever is typed or being searched; the
@@ -691,22 +692,42 @@ function getPubSummaryPayload(pubId) {
   };
 }
 
-async function fetchSummary(pubId) {
-  const payload = getPubSummaryPayload(pubId);
-  if (!payload) return;
+// Call the summary function. Always resolves: { ok, data } or { ok: false, reason }.
+// The reason is plain text that can be shown on screen, since the phone has no console.
+let _lastSummaryIssue = "";
+async function askSummariser(payload) {
+  let res, raw = "";
   try {
-    const res = await fetch("/api/summarise", {
+    res = await fetch("/api/summarise", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     });
-    const data = await res.json();
-    if (data.summary) {
-      db.ref("summaries/" + pubId).set(data.summary);
-    }
-  } catch (e) { console.error("Summary fetch failed:", e); }
+    raw = await res.text();
+  } catch (e) {
+    return summaryFailed("Could not reach the server (" + (e && e.message ? e.message : e) + ")");
+  }
+  let data;
+  try { data = JSON.parse(raw); }
+  catch (e) { return summaryFailed(`Server answered ${res.status} with something unreadable: ${raw.slice(0, 160) || "(empty)"}`); }
+  if (data.tried) console.log("[SLC summary]", data.model || "no model", data.tried);
+  if (!res.ok || data.error) return summaryFailed(data.error || "Server answered " + res.status);
+  return { ok: true, data };
+}
+function summaryFailed(reason) {
+  _lastSummaryIssue = `${new Date().toLocaleTimeString("en-GB")} · ${reason}`;
+  console.error("[SLC summary] " + reason);
+  return { ok: false, reason };
 }
 
+async function fetchSummary(pubId) {
+  const payload = getPubSummaryPayload(pubId);
+  if (!payload) return;
+  const r = await askSummariser(payload);
+  if (r.ok && r.data.summary) db.ref("summaries/" + pubId).set(r.data.summary);
+}
+
+// Returns a short status line for the Settings button
 async function regenAllSummaries() {
   const pubs = pubList().filter(p => isRevealed(p));
   const payloads = pubs.map(p => {
@@ -714,20 +735,14 @@ async function regenAllSummaries() {
     if (!payload) return null;
     return { id: p.id, name: p.name, ...payload };
   }).filter(Boolean);
-  if (payloads.length === 0) return;
-  try {
-    const res = await fetch("/api/summarise", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ pubs: payloads, style: summaryStyle || null }),
-    });
-    const data = await res.json();
-    if (data.summaries) {
-      Object.entries(data.summaries).forEach(([id, s]) => {
-        db.ref("summaries/" + id).set(s);
-      });
-    }
-  } catch (e) { console.error("Batch summary failed:", e); }
+  if (payloads.length === 0) return "Nothing to write yet";
+  const r = await askSummariser({ pubs: payloads, style: summaryStyle || null });
+  if (!r.ok) return "Failed: " + r.reason;
+  const done = Object.entries(r.data.summaries || {});
+  done.forEach(([id, text]) => { db.ref("summaries/" + id).set(text); });
+  const errors = r.data.errors || [];
+  if (errors.length) summaryFailed(errors.join(" | "));
+  return `${done.length} of ${payloads.length} written` + (r.data.model ? ` by ${r.data.model}` : "") + (errors.length ? `. ${errors.length} failed: ${errors[0]}` : "");
 }
 
 async function fetchAnticipation(pubId) {
@@ -735,26 +750,17 @@ async function fetchAnticipation(pubId) {
   if (!pub) return;
   const attending = MEMBERS.filter(m => state.attendance[pubId] && state.attendance[pubId][m]);
   const notAttending = MEMBERS.filter(m => !(state.attendance[pubId] && state.attendance[pubId][m]));
-  try {
-    const res = await fetch("/api/summarise", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        type: "anticipation",
-        pubName: pub.name || null,
-        chosenBy: pub.chosenBy || null,
-        chooserStats: getChooserStats(pub.chosenBy),
-        attending,
-        notAttending,
-        totalMembers: MEMBERS.length,
-        style: summaryStyle || null,
-      }),
-    });
-    const data = await res.json();
-    if (data.summary) {
-      db.ref("anticipation/" + pubId).set(data.summary);
-    }
-  } catch (e) { console.error("Anticipation fetch failed:", e); }
+  const r = await askSummariser({
+    type: "anticipation",
+    pubName: pub.name || null,
+    chosenBy: pub.chosenBy || null,
+    chooserStats: getChooserStats(pub.chosenBy),
+    attending,
+    notAttending,
+    totalMembers: MEMBERS.length,
+    style: summaryStyle || null,
+  });
+  if (r.ok && r.data.summary) db.ref("anticipation/" + pubId).set(r.data.summary);
 }
 
 function generateMissingSummaries() {
@@ -2087,36 +2093,36 @@ function renderYearReview() {
       ${yrAwards.length ? `<div class="pub-facts" style="margin-top:10px">${yrAwards.map((a) => `<span>${a.emoji} ${a.title}: <b style="color:var(--text)">${esc(a.name)}</b></span>`).join("")}</div>` : ""}
       ${roundup ? `<div class="roundup">${esc(roundup)}</div>` : ""}
       ${yr.rated.length >= 2 && (!roundup || adminPowers) ? `<button class="btn-secondary" data-action="write-roundup" data-year="${year}" style="margin-top:12px;font-size:13px;border-color:var(--accent-dim);color:var(--accent)">✍️ ${roundup ? "Rewrite" : "Write"} the ${year} round-up</button>` : ""}
+      ${_roundupIssue ? `<div class="issue-note">Couldn't write the round-up.<br>${esc(_roundupIssue)}</div>` : ""}
     </div>`;
   }
 
   return html;
 }
 
+let _roundupIssue = "";
 async function writeRoundup(year, btn) {
   const yr = yearReview(year);
   if (yr.rated.length < 2) return;
   const awards = awardsFor(yr.stats, yr.pubs);
-  if (btn) { btn.textContent = "Writing…"; btn.disabled = true; }
-  try {
-    const res = await fetch("/api/summarise", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        type: "yearly", year,
-        finished: Number(year) < new Date().getFullYear(),
-        visits: yr.rated.map((p) => ({ name: p.name, date: p.date, score: p.avg.toFixed(1), chosenBy: p.chosenBy || null, quip: summaries[p.id] || null })),
-        best: yr.best ? yr.best.name : null,
-        worst: yr.worst ? yr.worst.name : null,
-        awards: awards.map((a) => `${a.title}: ${a.name} (${a.detail})` + (sayOf(a.key, a.name) ? `. Their own words: "${sayOf(a.key, a.name)}"` : "")),
-        style: summaryStyle || null,
-      }),
-    });
-    const data = await res.json();
-    if (data.summary) db.ref("summaries/_year_" + year).set(data.summary);
-    else toast("Couldn't write the round-up just now");
-  } catch (e) { toast("Couldn't write the round-up just now"); }
-  if (btn) { btn.disabled = false; render(); }
+  if (btn) { btn.textContent = "Writing… this can take half a minute"; btn.disabled = true; }
+  _roundupIssue = "";
+  const r = await askSummariser({
+    type: "yearly", year,
+    finished: Number(year) < new Date().getFullYear(),
+    visits: yr.rated.map((p) => ({ name: p.name, date: p.date, score: p.avg.toFixed(1), chosenBy: p.chosenBy || null, quip: summaries[p.id] || null })),
+    best: yr.best ? yr.best.name : null,
+    worst: yr.worst ? yr.worst.name : null,
+    awards: awards.map((a) => `${a.title}: ${a.name} (${a.detail})` + (sayOf(a.key, a.name) ? `. Their own words: "${sayOf(a.key, a.name)}"` : "")),
+    style: summaryStyle || null,
+  });
+  if (r.ok && r.data.summary) {
+    try { await db.ref("summaries/_year_" + year).set(r.data.summary); }
+    catch (e) { _roundupIssue = "Written, but the database refused to save it (" + (e && e.message ? e.message : e) + ")"; }
+  } else {
+    _roundupIssue = r.ok ? "The server returned nothing" : r.reason;
+  }
+  render();
 }
 
 function renderSettings() {
@@ -2172,6 +2178,8 @@ function renderSettings() {
           <button class="btn-primary" data-action="regen-summaries" style="font-size:13px">💬 Regenerate All</button>
         </div>
         <div style="font-size:12px;color:var(--text-dim)">Change the style then regenerate to update all summaries.</div>
+        <div id="regen-status" style="font-size:12px;color:var(--text-muted);margin-top:8px;word-break:break-word"></div>
+        ${_lastSummaryIssue ? `<div class="issue-note">Last problem writing a summary:<br>${esc(_lastSummaryIssue)}</div>` : ""}
       </div>
 
       <div style="border-top:1px solid var(--border);padding-top:16px;margin-top:16px">
@@ -2558,17 +2566,14 @@ function bindEvents() {
         return;
       }
       if (action === "regen-summaries") {
-        btn.textContent = "Regenerating...";
+        btn.textContent = "Regenerating…";
         btn.disabled = true;
-        // Regen both past summaries and upcoming anticipation
-        const regenAnticipation = () => {
+        regenAllSummaries().then((status) => {
           const upcoming = pubList().filter(p => isPreLunch(p));
           upcoming.forEach((p, i) => setTimeout(() => fetchAnticipation(p.id), i * 1500));
-        };
-        regenAllSummaries().then(() => {
-          regenAnticipation();
-          btn.textContent = "✓ Done!";
-          setTimeout(() => { btn.textContent = "💬 Regenerate All"; btn.disabled = false; }, 2000);
+          const note = document.getElementById("regen-status");
+          if (note) note.textContent = status;
+          btn.textContent = "💬 Regenerate All"; btn.disabled = false;
         });
         return;
       }
