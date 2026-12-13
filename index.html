@@ -383,6 +383,7 @@
     .award-title { font-size: 11px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.6px; margin-top: 8px; }
     .award-name { font-size: 18px; font-weight: 700; color: var(--accent); margin-top: 2px; }
     .award-detail { font-size: 12px; color: var(--text-muted); margin-top: 3px; line-height: 1.35; }
+    .award-say { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); font-size: 13px; font-style: italic; color: var(--text); line-height: 1.35; }
     .league-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border); }
     .league-row:last-of-type { border-bottom: none; }
     .league-pos { width: 18px; color: var(--text-dim); font-size: 13px; }
@@ -492,7 +493,8 @@ let state = {
   editPubData: null,
   confirmDelete: false,
   lightbox: null,   // member whose photo is open full-screen
-  reviewYear: null, // year picked on the Members page
+  reviewYear: null, // year picked in the year review
+  sayKey: null,     // award whose line is being edited
 };
 
 // If URL had a valid user, save it
@@ -620,6 +622,14 @@ db.ref("summaries").on("value", (snap) => {
   summaries = snap.val() || {};
   render();
 }, () => { /* permission denied — summaries not enabled in rules */ });
+// "Have your say": a line each award holder can add to brag or defend themselves.
+// Stored at says/{awardKey}/{member}, so it only shows while they hold that award.
+let says = {}, saysBlocked = false;
+db.ref("says").on("value", (snap) => {
+  says = snap.val() || {};
+  if (state.view === "members") render();
+}, () => { saysBlocked = true; });
+function sayOf(awardKey, member) { return (says[awardKey] && says[awardKey][member]) || ""; }
 let anticipation = {};
 db.ref("anticipation").on("value", (snap) => {
   anticipation = snap.val() || {};
@@ -1629,7 +1639,14 @@ function renderLeaderboard() {
         <span class="champ-cat">${c.cat.emoji} Best ${esc(c.cat.short.toLowerCase())}</span>
         <span class="champ-pub">${esc(c.pub.name)}</span>
         <span class="champ-score">${c.v.toFixed(1)}</span>
-      </button>`).join("")}</div>`;
+      </button>`).join("")}${(() => {
+        const div = mostDivisive();
+        return div ? `<button class="champ-chip" data-action="view-pub" data-pub-id="${div.pub.id}">
+          <span class="champ-cat">⚔️ Most divisive</span>
+          <span class="champ-pub">${esc(div.pub.name)}</span>
+          <span class="champ-score" style="color:var(--accent)">${div.lo.toFixed(1)} to ${div.hi.toFixed(1)}</span>
+        </button>` : "";
+      })()}</div>`;
   }
 
   sealedPubs.forEach((pub) => { html += renderSealedCard(pub); });
@@ -1645,6 +1662,9 @@ function renderLeaderboard() {
       <p class="section-sub">Fewer than ${MIN_RATERS} raters, so no medal yet.</p>`;
     provisional.forEach((pub) => { html += renderRankCard(pub, ""); });
   }
+
+  const review = renderYearReview();
+  if (review) html += '<div style="margin-top:28px"></div>' + review;
 
   html += '</div>' + fab;
   return html;
@@ -1928,17 +1948,15 @@ function awardsFor(stats, pubs) {
   };
   const out = [];
   const chooser = top(stats.filter((s) => s.picks > 0), (s) => s.pickAvg, 1);
-  if (chooser) out.push({ emoji: "🎯", title: "Best chooser", name: chooser.name, detail: `Picks average ${chooser.pickAvg.toFixed(1)} over ${chooser.picks}` });
+  if (chooser) out.push({ emoji: "🎯", key: "chooser", title: "Best chooser", name: chooser.name, detail: `Picks average ${chooser.pickAvg.toFixed(1)} over ${chooser.picks}` });
   const harsh = top(stats.filter((s) => s.rated >= 2), (s) => s.avgGiven, -1);
-  if (harsh) out.push({ emoji: "🧐", title: "Harshest critic", name: harsh.name, detail: `Gives ${harsh.avgGiven.toFixed(1)} on average` });
+  if (harsh) out.push({ emoji: "🧐", key: "harsh", title: "Harshest critic", name: harsh.name, detail: `Gives ${harsh.avgGiven.toFixed(1)} on average` });
   const soft = top(stats.filter((s) => s.rated >= 2), (s) => s.avgGiven, 1);
-  if (soft && (!harsh || soft.name !== harsh.name)) out.push({ emoji: "🥰", title: "Soft touch", name: soft.name, detail: `Gives ${soft.avgGiven.toFixed(1)} on average` });
+  if (soft && (!harsh || soft.name !== harsh.name)) out.push({ emoji: "🥰", key: "soft", title: "Soft touch", name: soft.name, detail: `Gives ${soft.avgGiven.toFixed(1)} on average` });
   const present = top(stats.filter((s) => s.visits > 0), (s) => s.attended, 1);
-  if (present) out.push({ emoji: "🪑", title: "Ever-present", name: present.name, detail: `${present.attended} of ${present.visits} lunches` });
+  if (present) out.push({ emoji: "🪑", key: "present", title: "Ever-present", name: present.name, detail: `${present.attended} of ${present.visits} lunches` });
   const odd = top(stats, (s) => s.gap, 1);
-  if (odd) out.push({ emoji: "🙃", title: "The contrarian", name: odd.name, detail: `${odd.gap.toFixed(1)} away from the rest, on average` });
-  const div = mostDivisive(pubs);
-  if (div) out.push({ emoji: "⚔️", title: "Most divisive pub", name: div.pub.name, detail: `Marks ran from ${div.lo.toFixed(1)} to ${div.hi.toFixed(1)}`, pubId: div.pub.id });
+  if (odd) out.push({ emoji: "🙃", key: "contrarian", title: "The contrarian", name: odd.name, detail: `${odd.gap.toFixed(1)} away from the rest, on average` });
   return out;
 }
 
@@ -1969,13 +1987,18 @@ function renderMembers() {
   const awards = awardsFor(stats, all);
 
   if (awards.length > 0) {
-    html += `<div class="award-grid">${awards.map((a) => `
-      <${a.pubId ? `button data-action="view-pub" data-pub-id="${a.pubId}"` : "div"} class="award-card">
+    html += `<div class="award-grid">${awards.map((a) => {
+      const line = sayOf(a.key, a.name);
+      const mine = a.name === state.currentUser && !saysBlocked;
+      return `<div class="award-card">
         <div class="award-emoji">${a.emoji}</div>
         <div class="award-title">${a.title}</div>
         <div class="award-name serif">${esc(a.name)}</div>
         <div class="award-detail">${esc(a.detail)}</div>
-      </${a.pubId ? "button" : "div"}>`).join("")}</div>`;
+        ${line ? `<div class="award-say">"${esc(line)}"</div>` : ""}
+        ${mine ? `<button class="link-btn" data-action="edit-say" data-key="${a.key}" style="color:var(--accent);margin-top:6px">✍️ ${line ? "Change your line" : a.key === "chooser" || a.key === "present" ? "Brag about it" : "Justify yourself"}</button>` : ""}
+      </div>`;
+    }).join("")}</div>`;
   }
 
   // Chooser league
@@ -2019,12 +2042,18 @@ function renderMembers() {
     </div>`;
   }
 
-  // Year in review
+  html += '</div>';
+  return html;
+}
+
+// The club's year: about the pubs, so it sits on the Pubs page under the rankings
+function renderYearReview() {
+  let html = "";
   const years = yearsWithVisits();
   if (years.length > 0) {
     const year = years.includes(state.reviewYear) ? state.reviewYear : years[0];
     const yr = yearReview(year);
-    const yrAwards = awardsFor(yr.stats, yr.pubs).filter((a) => !a.pubId).slice(0, 3);
+    const yrAwards = awardsFor(yr.stats, yr.pubs).slice(0, 3);
     const roundup = summaries["_year_" + year];
     const adminPowers = isAdmin && state.currentUser === "Nick";
     html += `<div class="detail-card">
@@ -2045,7 +2074,6 @@ function renderMembers() {
     </div>`;
   }
 
-  html += '</div>';
   return html;
 }
 
@@ -2064,7 +2092,7 @@ async function writeRoundup(year, btn) {
         visits: yr.rated.map((p) => ({ name: p.name, date: p.date, score: p.avg.toFixed(1), chosenBy: p.chosenBy || null, quip: summaries[p.id] || null })),
         best: yr.best ? yr.best.name : null,
         worst: yr.worst ? yr.worst.name : null,
-        awards: awards.map((a) => `${a.title}: ${a.name} (${a.detail})`),
+        awards: awards.map((a) => `${a.title}: ${a.name} (${a.detail})` + (sayOf(a.key, a.name) ? `. Their own words: "${sayOf(a.key, a.name)}"` : "")),
         style: summaryStyle || null,
       }),
     });
@@ -2350,6 +2378,23 @@ function renderModal() {
     </div>`;
   }
 
+  if (state.modal === "say" && state.sayKey) {
+    const current = sayOf(state.sayKey, state.currentUser);
+    return `<div class="modal-overlay" data-action="close-modal">
+      <div class="modal" onclick="event.stopPropagation()">
+        <h2 class="serif" style="margin-bottom:8px">Have your say</h2>
+        <p class="section-sub">One line, shown on your award for everyone to see. Brag, or explain yourself.</p>
+        <input class="form-input" id="say-input" maxlength="90" value="${esc(current)}" placeholder="e.g. I have standards.">
+        <div style="display:flex;gap:10px;margin-top:20px;flex-wrap:wrap">
+          <button class="btn-primary" data-action="save-say">Save</button>
+          <button class="btn-secondary" data-action="close-modal">Cancel</button>
+          <div style="flex:1"></div>
+          ${current ? `<button class="btn-danger" data-action="clear-say">Remove</button>` : ""}
+        </div>
+      </div>
+    </div>`;
+  }
+
   if (state.modal === "export") {
     const csv = generateCSV();
     return `<div class="modal-overlay" data-action="close-modal">
@@ -2503,6 +2548,14 @@ function bindEvents() {
       if (action === "close-lightbox") { state.lightbox = null; render(); return; }
       if (action === "remove-photo") {
         db.ref("photos/" + btn.dataset.pubId + "/" + state.currentUser).remove().catch(() => toast("Couldn't remove the photo"));
+        return;
+      }
+      if (action === "edit-say") { state.sayKey = btn.dataset.key; openModal("say"); return; }
+      if (action === "save-say" || action === "clear-say") {
+        const text = action === "clear-say" ? "" : document.getElementById("say-input").value.trim();
+        db.ref("says/" + state.sayKey + "/" + state.currentUser).set(text || null)
+          .catch(() => { saysBlocked = true; toast("Not switched on yet: the database needs a rule for says"); });
+        closeModal();
         return;
       }
       if (action === "write-roundup") { writeRoundup(btn.dataset.year, btn); return; }

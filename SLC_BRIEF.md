@@ -15,7 +15,7 @@ A shared web app for 6 friends (Nick, Denise, Liz, Martin, Kerrie, Kevin) to rat
 - Project ID: `sunday-lunch-club`
 - Database URL: `https://sunday-lunch-club-default-rtdb.europe-west1.firebasedatabase.app`
 - Firebase compat SDK loaded via CDN (v10.8.0)
-- Security rules: open read/write on the app's own paths only (`pubs`, `scores`, `attendance`, `summaries`, `anticipation`, `summaryStyle`, `appVersion`, `photos`)
+- Security rules: open read/write on the app's own paths only (`pubs`, `scores`, `attendance`, `summaries`, `anticipation`, `summaryStyle`, `appVersion`, `photos`, `says`)
 - No authentication
 
 ## Database structure
@@ -45,6 +45,7 @@ attendance/{pubId}/{memberName}: true     "Who's in?" RSVPs
 summaries/{pubId}: string                 AI verdict on a visited pub
 summaries/_year_{year}: string            AI round-up of a year
 photos/{pubId}/{memberName}: string       plate photo as a JPEG data URL (needs its own rule)
+says/{awardKey}/{memberName}: string      award holder's own line (needs its own rule)
 anticipation/{pubId}: string              AI hype line for a booked pub
 summaryStyle: string                      tone override for the AI text
 appVersion: any                           changing it reloads every open client
@@ -81,7 +82,8 @@ Nick, Denise, Liz, Martin, Kerrie, Kevin
 - **Ranking:** Pub score = mean of all marks in the ranked categories. **Chat Quality is recorded and shown but does not count** (`social: true` on the category; `RANKED`). A pub needs 3 raters (`MIN_RATERS`) to take a medal; fewer and it is listed under "Provisional". Visits to the same pub are linked by name (`pubKey`); the board ranks the latest visit and the pub page lists the others.
 - **Ranked cards** are compact: medal, score, rater count, best and weakest category, AI verdict. Full category bars are on the pub page. A "category champions" strip sits above the rankings.
 - **Sharing:** One share button per pub whose text depends on its stage: suggestion (candidate), invite (booking), nudge (sealed), verdict (revealed). Every share ends with `?pub=<id>`, which opens the app on that pub (`verdictText`, `followPubLink`). Open Graph tags give the link a preview card.
-- **Members page:** Awards (best chooser, harshest critic, soft touch, ever-present, contrarian, most divisive pub), the chooser league, who marks hardest, attendance, and a year-in-review with Pub of the Year, wooden spoon and an AI round-up stored at `summaries/_year_<year>`. All built from revealed visits only, so sealed marks never leak.
+- **Members page:** About people only. Awards (best chooser, harshest critic, soft touch, ever-present, contrarian), the chooser league, who marks hardest, attendance. Built from revealed visits only, so sealed marks never leak. Each award holder can add one line to brag or justify themselves (`says/{awardKey}/{member}`, **needs a database rule for `says`**); the line shows on the award card and feeds the yearly round-up.
+- **Pub honours (Pubs page):** the strip above the rankings shows the winner of each category plus the most divisive pub. "The Year in Lunches" sits under the rankings: Pub of the Year, wooden spoon and an AI round-up stored at `summaries/_year_<year>`.
 - **Photos:** One plate photo per person per visit, shrunk in the browser to about 1100px JPEG and stored as a data URL at `photos/{pubId}/{member}`. Loaded only for the pub being viewed. **Needs a database rule for the `photos` path**; without it the pub page says photos are not switched on.
 - **Address lookup:** In the add and edit forms, entering a pub name lists matching addresses (also on the "Find address" button). It runs in the browser against Photon, then Nominatim as a fallback (both free OpenStreetMap services, no key), biased to the area around Farnham, pubs and restaurants first. Picking one fills the area field and stores `lat`/`lon` for Directions. The field stays editable for manual entry. If both services fail the form shows the reason.
 - **AI text:** `/api/summarise` writes visit verdicts, pre-visit hype lines and the yearly round-up. It tries `claude-fable-5-2` and falls back to `claude-opus-5-5`. A verdict is written when scores are revealed and rewritten when a later vote comes in.
